@@ -14,6 +14,7 @@ import com.yertaypert.foodrescue.presentation.screens.FeedRoute
 import com.yertaypert.foodrescue.presentation.screens.LoginRoute
 import com.yertaypert.foodrescue.presentation.screens.ProfileRoute
 import com.yertaypert.foodrescue.presentation.screens.SignUpRoute
+import com.yertaypert.foodrescue.presentation.util.rememberNotificationPermissionRequest
 
 object Routes {
     const val FEED = "feed"
@@ -30,6 +31,8 @@ object Routes {
 fun AppNavHost() {
     val navController = rememberNavController()
     val sessionViewModel: SessionViewModel = hiltViewModel()
+    val pushTokenViewModel: PushTokenViewModel = hiltViewModel()
+    val requestNotificationPermission = rememberNotificationPermissionRequest()
 
     NavHost(navController = navController, startDestination = Routes.FEED) {
         composable(Routes.FEED) {
@@ -52,6 +55,10 @@ fun AppNavHost() {
                     navController.navigate(destination) {
                         launchSingleTop = true
                     }
+                },
+                onNotificationsClick = {
+                    requestNotificationPermission()
+                    pushTokenViewModel.syncToken()
                 }
             )
         }
@@ -79,7 +86,11 @@ fun AppNavHost() {
                         launchSingleTop = true
                     }
                 },
-                onSignedIn = { navController.popBackStack() }
+                onSignedIn = {
+                    pushTokenViewModel.syncToken()
+                    requestNotificationPermission()
+                    navController.popBackStack()
+                }
             )
         }
         composable(Routes.SIGNUP_USER) {
@@ -92,6 +103,8 @@ fun AppNavHost() {
                     }
                 },
                 onAccountCreated = {
+                    pushTokenViewModel.syncToken()
+                    requestNotificationPermission()
                     when (navController.previousBackStackEntry?.destination?.route) {
                         Routes.DETAIL -> navController.popBackStack()
                         else -> navController.navigate(Routes.FEED) {
@@ -112,6 +125,8 @@ fun AppNavHost() {
                     }
                 },
                 onAccountCreated = {
+                    pushTokenViewModel.syncToken()
+                    requestNotificationPermission()
                     when (navController.previousBackStackEntry?.destination?.route) {
                         Routes.DETAIL -> navController.popBackStack()
                         else -> navController.navigate(Routes.FEED) {

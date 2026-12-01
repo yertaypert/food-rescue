@@ -224,6 +224,7 @@ fun FeedRoute(
     onListingClick: (Int) -> Unit,
     onProfileClick: () -> Unit,
     onActivityClick: () -> Unit,
+    onNotificationsClick: () -> Unit,
     viewModel: FeedViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -293,6 +294,7 @@ fun FeedRoute(
         onListingClick = onListingClick,
         onProfileClick = onProfileClick,
         onActivityClick = onActivityClick,
+        onNotificationsClick = onNotificationsClick,
         locationStatus = locationStatus,
         onEnableLocationClick = {
             if (permanentlyDenied) openAppSettings() else permissionLauncher.launch(locationPermission)

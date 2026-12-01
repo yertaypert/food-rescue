@@ -12,6 +12,7 @@ An Android app that connects people with surplus food (restaurants, bakeries, in
 - Authentication — account type choice, log in, user sign-up, business sign-up, password reset, account screen with log out, backed by Firebase Authentication; the feed and detail screens are browsable without an account, while claiming and the account screen require sign-in; profiles are stored in Firestore
 - Empty state when no listings match
 - Location-aware feed — see below
+- Push notifications — FCM token saved after sign-in; messages arrive through the Firebase console test campaign
 
 ### Location (proximity feature)
 
@@ -22,12 +23,22 @@ The feed is proximity based, so on first launch the app asks for the coarse loca
 - **Device location services off** — a banner with a **Turn on** button that opens the device's location settings; once enabled, the header updates automatically
 - **Permission granted but no fix** (or a 5-second timeout) — a banner with a **Retry** button
 
+### Push notifications (FCM)
+
+The app registers with Firebase Cloud Messaging after sign-in. The registration token is stored as `fcmToken` on `users/{uid}` and is refreshed by `PushService` whenever FCM rotates it. On Android 13+ the notification permission is requested right after sign-in (or from the feed's bell icon), never at app launch.
+
+- Foreground messages are received by `PushService.onMessageReceived` and posted through `NotificationHelper` on the `food_rescue_updates` channel.
+- Background notification-payload messages are shown by the system using the same channel and the default notification icon declared in the manifest.
+
+To test: sign in, allow notifications, copy the token from `adb logcat -s PushService PushTokenRepository`, then use **Firebase console → Messaging → New campaign → Notifications → Send test message**. Send once with the app backgrounded and once while it is open.
+
 ## Permissions
 
 | Permission | Why | Behaviour |
 |---|---|---|
 | `INTERNET` | Loads the feed from the remote API | Granted automatically at install |
 | `ACCESS_COARSE_LOCATION` | Shows the device's real location in the feed header | Runtime permission, requested once on first launch; denial never blocks the feed — see [Location](#location-proximity-feature) |
+| `POST_NOTIFICATIONS` | Shows push notifications | Runtime permission on Android 13+, requested after sign-in or from the feed's bell icon; denial never blocks the app |
 
 ## Tech stack
 
@@ -35,7 +46,7 @@ The feed is proximity based, so on first launch the app asks for the coarse loca
 - MVVM with unidirectional state (`StateFlow` UI state per screen)
 - Hilt for dependency injection
 - Retrofit + Gson for the network layer
-- Firebase Authentication (email/password) + Cloud Firestore (user profiles and claims), plus the Analytics and Messaging SDKs
+- Firebase Authentication (email/password) + Cloud Firestore (user profiles and claims) + Firebase Cloud Messaging, plus the Analytics SDK
 - Navigation Compose
 - Play Services Location (fused provider) + framework Geocoder
 - Kotlin coroutines + Flow
@@ -50,6 +61,7 @@ app/src/main/java/com/yertaypert/foodrescue/
 │   ├── firestore/                  # Firestore document models (claims)
 │   ├── local/                      # Sample data
 │   ├── location/                   # Fused-location provider implementation
+│   ├── notifications/              # FCM service + notification helper
 │   ├── remote/                     # Retrofit API, DTOs, mapper
 │   └── repository/                 # Repository implementations
 ├── di/                             # Hilt modules (network, auth, Firestore, repository bindings)
@@ -85,7 +97,7 @@ firebase login
 firebase deploy --only firestore:rules
 ```
 
-Every sign-up writes a `users/{uid}` document with `email`, `displayName`, `accountType` (`user` / `business`), `businessType`, `address`, and `createdAt`. Claimed listings are written to `users/{uid}/claims/{listingId}` with a snapshot of the listing and a server timestamp. The rules only let a signed-in user read and write their own profile and any of their subcollections (including claims). Password reset uses Firebase's hosted email — no extra setup.
+Every sign-up writes a `users/{uid}` document with `email`, `displayName`, `accountType` (`user` / `business`), `businessType`, `address`, and `createdAt`. Claimed listings are written to `users/{uid}/claims/{listingId}` with a snapshot of the listing and a server timestamp. The rules only let a signed-in user read and write their own profile and any of their subcollections (including claims). Password reset uses Firebase's hosted email. Cloud Messaging needs no extra console setup; the FCM token is stored as `fcmToken` on the user document after sign-in.
 
 ## Build & run
 

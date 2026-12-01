@@ -4,6 +4,7 @@ import android.content.Context
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.messaging.FirebaseMessaging
 import com.yertaypert.foodrescue.data.repository.FirebaseAuthRepositoryImpl
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import dagger.Binds
@@ -36,6 +37,10 @@ abstract class FirebaseModule {
         @Provides
         @Singleton
         fun provideFirestore(): FirebaseFirestore = FirebaseFirestore.getInstance()
+
+        @Provides
+        @Singleton
+        fun provideFirebaseMessaging(): FirebaseMessaging = FirebaseMessaging.getInstance()
 
         @Provides
         @Singleton
