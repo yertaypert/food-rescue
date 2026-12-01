@@ -13,6 +13,7 @@ An Android app that connects people with surplus food (restaurants, bakeries, in
 - Empty state when no listings match
 - Location-aware feed — see below
 - Push notifications — FCM token saved after sign-in; messages arrive through the Firebase console test campaign
+- Analytics — screen views for every screen plus a `claim_created` event, visible in DebugView
 
 ### Location (proximity feature)
 
@@ -31,6 +32,23 @@ The app registers with Firebase Cloud Messaging after sign-in. The registration 
 - Background notification-payload messages are shown by the system using the same channel and the default notification icon declared in the manifest.
 
 To test: sign in, allow notifications, copy the token from `adb logcat -s PushService PushTokenRepository`, then use **Firebase console → Messaging → New campaign → Notifications → Send test message**. Send once with the app backgrounded and once while it is open.
+
+### Analytics
+
+Firebase Analytics logs:
+
+- `screen_view` with a `screen_name` parameter for every screen (`feed`, `listing_detail`, `login`, `sign_up`, `business_sign_up`, `profile`, `claims`). Logging happens once per destination in `TrackScreenView(...)`.
+- `claim_created` after a claim is successfully saved, with `length` (`long` / `short`), `listing_id`, and `category`.
+
+To see events immediately, enable debug mode, force-stop and reopen the app, then open **Analytics → DebugView**:
+
+```bash
+adb shell setprop debug.firebase.analytics.app com.yertaypert.foodrescue
+# when finished:
+adb shell setprop debug.firebase.analytics.app .none.
+```
+
+Normal reports can take up to 24 hours.
 
 ## Permissions
 
@@ -58,6 +76,7 @@ app/src/main/java/com/yertaypert/foodrescue/
 ├── MainActivity.kt                 # Entry point (single Activity)
 ├── FoodRescueApplication.kt        # Hilt application
 ├── data/
+│   ├── analytics/                  # Firebase Analytics implementation
 │   ├── firestore/                  # Firestore document models (claims)
 │   ├── local/                      # Sample data
 │   ├── location/                   # Fused-location provider implementation

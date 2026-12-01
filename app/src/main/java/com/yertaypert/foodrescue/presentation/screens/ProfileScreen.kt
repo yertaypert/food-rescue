@@ -24,6 +24,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
+import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,6 +83,7 @@ fun ProfileRoute(
     onSignedOut: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel()
 ) {
+    TrackScreenView("profile")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     ProfileScreen(

@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.domain.analytics.AnalyticsLogger
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.ClaimsRepository
 import com.yertaypert.foodrescue.domain.repository.FavouritesRepository
@@ -26,7 +27,8 @@ class DetailViewModel @Inject constructor(
     private val listingRepository: ListingRepository,
     private val favouritesRepository: FavouritesRepository,
     private val claimsRepository: ClaimsRepository,
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val analyticsLogger: AnalyticsLogger
 ) : ViewModel() {
 
     val listingId: Int = checkNotNull(savedStateHandle["listingId"])
@@ -66,6 +68,7 @@ class DetailViewModel @Inject constructor(
             _uiState.value = current.copy(isClaiming = true, claimError = null)
             try {
                 claimsRepository.claim(current.listing)
+                analyticsLogger.logClaimCreated(current.listing)
                 (_uiState.value as? DetailUiState.Success)?.let {
                     _uiState.value = it.copy(isClaimed = true, isClaiming = false)
                 }

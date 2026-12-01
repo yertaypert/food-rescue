@@ -57,6 +57,7 @@ import com.yertaypert.foodrescue.presentation.components.containerColor
 import com.yertaypert.foodrescue.presentation.components.contentColor
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
+import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 
 private fun Listing.endsInText(): String =
     if (minutesLeft < 60) "Ends in $minutesLeft min"
@@ -318,6 +319,7 @@ fun DetailRoute(
     onLogin: () -> Unit,
     viewModel: DetailViewModel = hiltViewModel()
 ) {
+    TrackScreenView("listing_detail")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     DetailScreen(
         uiState = uiState,

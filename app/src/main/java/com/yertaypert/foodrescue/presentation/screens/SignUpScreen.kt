@@ -36,6 +36,7 @@ import com.yertaypert.foodrescue.presentation.components.FormErrorText
 import com.yertaypert.foodrescue.presentation.components.FormTextField
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
+import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,6 +134,7 @@ fun SignUpRoute(
     onAccountCreated: () -> Unit,
     viewModel: SignUpViewModel = hiltViewModel()
 ) {
+    TrackScreenView("sign_up")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState.isAccountCreated) {

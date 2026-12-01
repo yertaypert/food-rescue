@@ -63,6 +63,7 @@ import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.data.local.SampleData
 import com.yertaypert.foodrescue.presentation.components.ListingCard
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
+import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -227,6 +228,7 @@ fun FeedRoute(
     onNotificationsClick: () -> Unit,
     viewModel: FeedViewModel = hiltViewModel()
 ) {
+    TrackScreenView("feed")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val locationStatus by viewModel.locationStatus.collectAsStateWithLifecycle()
     val context = LocalContext.current

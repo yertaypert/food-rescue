@@ -44,6 +44,7 @@ import com.yertaypert.foodrescue.domain.model.Claim
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
+import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -225,6 +226,7 @@ fun ClaimsRoute(
     onBack: () -> Unit,
     viewModel: ClaimsViewModel = hiltViewModel()
 ) {
+    TrackScreenView("claims")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     ClaimsScreen(
