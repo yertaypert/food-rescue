@@ -7,7 +7,7 @@ An Android app that connects people with surplus food (restaurants, bakeries, in
 - Browse a feed of active food listings — "Ending soon" highlights plus a "Near you" list, loaded from a remote REST API with error and retry states
 - Filter the feed by category (bakery, meals, produce, drinks, dairy)
 - View full details of a single listing
-- Claim a listing — sign-in required; the claimed state is kept for the current session
+- Claim a listing — sign-in required; claims are saved in Firestore and listed under **Activity**, where they can be marked as picked up or removed
 - Favourite listings (kept for the current session)
 - Authentication — account type choice, log in, user sign-up, business sign-up, password reset, account screen with log out, backed by Firebase Authentication; the feed and detail screens are browsable without an account, while claiming and the account screen require sign-in; profiles are stored in Firestore
 - Empty state when no listings match
@@ -35,7 +35,7 @@ The feed is proximity based, so on first launch the app asks for the coarse loca
 - MVVM with unidirectional state (`StateFlow` UI state per screen)
 - Hilt for dependency injection
 - Retrofit + Gson for the network layer
-- Firebase Authentication (email/password) + Cloud Firestore (user profiles), plus the Analytics and Messaging SDKs
+- Firebase Authentication (email/password) + Cloud Firestore (user profiles and claims), plus the Analytics and Messaging SDKs
 - Navigation Compose
 - Play Services Location (fused provider) + framework Geocoder
 - Kotlin coroutines + Flow
@@ -47,6 +47,7 @@ app/src/main/java/com/yertaypert/foodrescue/
 ├── MainActivity.kt                 # Entry point (single Activity)
 ├── FoodRescueApplication.kt        # Hilt application
 ├── data/
+│   ├── firestore/                  # Firestore document models (claims)
 │   ├── local/                      # Sample data
 │   ├── location/                   # Fused-location provider implementation
 │   ├── remote/                     # Retrofit API, DTOs, mapper
@@ -68,7 +69,7 @@ app/src/main/java/com/yertaypert/foodrescue/
 
 Diagram: `design/MVVM architecture.png`
 
-UI (Compose) renders purely from ViewModel state (`StateFlow`) → ViewModels talk to repository interfaces → implementations in the data layer wrap the remote API, Firebase Auth/Firestore, and the location provider. Hilt binds interfaces to implementations in `di/`. ViewModels survive configuration changes, so form input, submit state, category filter, favourites, and location status are not lost on rotation. `AppNavHost` always starts on `FEED`; the persisted session only decides whether the profile icon opens the account screen or login.
+UI (Compose) renders purely from ViewModel state (`StateFlow`) → ViewModels talk to repository interfaces → implementations in the data layer wrap the remote API, Firebase Auth/Firestore, and the location provider. Hilt binds interfaces to implementations in `di/`. ViewModels survive configuration changes, so form input, submit state, category filter, favourites, and location status are not lost on rotation. `AppNavHost` always starts on `FEED`; the persisted session only decides whether the profile/Activity tabs open their signed-in screens or login.
 
 ## Firebase setup
 
@@ -84,7 +85,7 @@ firebase login
 firebase deploy --only firestore:rules
 ```
 
-Every sign-up writes a `users/{uid}` document with `email`, `displayName`, `accountType` (`user` / `business`), `businessType`, `address`, and `createdAt`. The rules only let a signed-in user read and write their own document. Password reset uses Firebase's hosted email — no extra setup.
+Every sign-up writes a `users/{uid}` document with `email`, `displayName`, `accountType` (`user` / `business`), `businessType`, `address`, and `createdAt`. Claimed listings are written to `users/{uid}/claims/{listingId}` with a snapshot of the listing and a server timestamp. The rules only let a signed-in user read and write their own profile and claims. Password reset uses Firebase's hosted email — no extra setup.
 
 ## Build & run
 

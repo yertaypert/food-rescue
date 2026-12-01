@@ -11,7 +11,9 @@ sealed interface DetailUiState {
         val listing: Listing,
         val isFavourite: Boolean = false,
         val isAuthDialogVisible: Boolean = false,
-        val isClaimed: Boolean = false
+        val isClaimed: Boolean = false,
+        val isClaiming: Boolean = false,
+        val claimError: String? = null
     ) : DetailUiState
 
     data class Error(val message: String) : DetailUiState

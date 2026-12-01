@@ -116,12 +116,30 @@ fun DetailScreen(
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     Column(modifier = Modifier.navigationBarsPadding()) {
                         HorizontalDivider()
+                        success?.claimError?.let { error ->
+                            Text(
+                                text = error,
+                                modifier = Modifier.padding(
+                                    start = Spacing.md,
+                                    end = Spacing.md,
+                                    top = Spacing.sm
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
                         Button(
                             onClick = onClaimClick,
-                            enabled = success?.isClaimed != true,
+                            enabled = success?.isClaimed != true && success?.isClaiming != true,
                             modifier = Modifier.fillMaxWidth().padding(Spacing.md)
                         ) {
-                            Text(if (success?.isClaimed == true) "Claimed" else "Claim this listing")
+                            Text(
+                                when {
+                                    success?.isClaimed == true -> "Claimed"
+                                    success?.isClaiming == true -> "Claiming…"
+                                    else -> "Claim this listing"
+                                }
+                            )
                         }
                     }
                 }

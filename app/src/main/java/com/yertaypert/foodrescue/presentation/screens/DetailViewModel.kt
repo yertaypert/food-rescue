@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
+import com.yertaypert.foodrescue.domain.repository.ClaimsRepository
 import com.yertaypert.foodrescue.domain.repository.FavouritesRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -24,6 +25,7 @@ class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val listingRepository: ListingRepository,
     private val favouritesRepository: FavouritesRepository,
+    private val claimsRepository: ClaimsRepository,
     private val authRepository: AuthRepository
 ) : ViewModel() {
 
@@ -53,11 +55,31 @@ class DetailViewModel @Inject constructor(
 
     fun onClaimClick() {
         val state = _uiState.value as? DetailUiState.Success ?: return
-        _uiState.value = if (authRepository.currentUserId != null) {
-            // Claiming is session-local until a claims backend exists.
-            state.copy(isClaimed = true)
-        } else {
-            state.copy(isAuthDialogVisible = true)
+        if (authRepository.currentUserId == null) {
+            _uiState.value = state.copy(isAuthDialogVisible = true)
+            return
+        }
+        if (state.isClaimed || state.isClaiming) return
+
+        viewModelScope.launch {
+            val current = _uiState.value as? DetailUiState.Success ?: return@launch
+            _uiState.value = current.copy(isClaiming = true, claimError = null)
+            try {
+                claimsRepository.claim(current.listing)
+                (_uiState.value as? DetailUiState.Success)?.let {
+                    _uiState.value = it.copy(isClaimed = true, isClaiming = false)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not claim listing ${current.listing.id}", e)
+                (_uiState.value as? DetailUiState.Success)?.let {
+                    _uiState.value = it.copy(
+                        isClaiming = false,
+                        claimError = "Could not save your claim. Check your connection and try again."
+                    )
+                }
+            }
         }
     }
 
@@ -79,7 +101,8 @@ class DetailViewModel @Inject constructor(
                 } else {
                     DetailUiState.Success(
                         listing = listing,
-                        isFavourite = listingId in favouriteIds
+                        isFavourite = listingId in favouriteIds,
+                        isClaimed = claimsRepository.isClaimed(listingId)
                     )
                 }
             } catch (e: IOException) {

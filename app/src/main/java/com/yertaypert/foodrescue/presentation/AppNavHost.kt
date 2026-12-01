@@ -8,6 +8,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.yertaypert.foodrescue.presentation.screens.BusinessSignUpRoute
+import com.yertaypert.foodrescue.presentation.screens.ClaimsRoute
 import com.yertaypert.foodrescue.presentation.screens.DetailRoute
 import com.yertaypert.foodrescue.presentation.screens.FeedRoute
 import com.yertaypert.foodrescue.presentation.screens.LoginRoute
@@ -21,6 +22,7 @@ object Routes {
     const val SIGNUP_USER = "signup_user"
     const val SIGNUP_GIVER = "signup_giver"
     const val PROFILE = "profile"
+    const val CLAIMS = "claims"
     fun detail(id: Int) = "detail/$id"
 }
 
@@ -40,6 +42,16 @@ fun AppNavHost() {
                         Routes.LOGIN
                     }
                     navController.navigate(destination)
+                },
+                onActivityClick = {
+                    val destination = if (sessionViewModel.isSignedIn()) {
+                        Routes.CLAIMS
+                    } else {
+                        Routes.LOGIN
+                    }
+                    navController.navigate(destination) {
+                        launchSingleTop = true
+                    }
                 }
             )
         }
@@ -123,6 +135,9 @@ fun AppNavHost() {
                     }
                 }
             )
+        }
+        composable(Routes.CLAIMS) {
+            ClaimsRoute(onBack = { navController.popBackStack() })
         }
     }
 }

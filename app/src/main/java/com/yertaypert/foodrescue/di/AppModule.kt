@@ -2,9 +2,11 @@ package com.yertaypert.foodrescue.di
 
 import com.yertaypert.foodrescue.data.location.AndroidLocationProvider
 import com.yertaypert.foodrescue.data.repository.FavouritesRepositoryImpl
+import com.yertaypert.foodrescue.data.repository.FirestoreClaimsRepositoryImpl
 import com.yertaypert.foodrescue.data.repository.FirestoreUserProfileRepositoryImpl
 import com.yertaypert.foodrescue.data.repository.ListingRepositoryImpl
 import com.yertaypert.foodrescue.domain.location.LocationProvider
+import com.yertaypert.foodrescue.domain.repository.ClaimsRepository
 import com.yertaypert.foodrescue.domain.repository.FavouritesRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.UserProfileRepository
@@ -41,4 +43,10 @@ abstract class AppModule {
     abstract fun bindUserProfileRepository(
         impl: FirestoreUserProfileRepositoryImpl
     ): UserProfileRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindClaimsRepository(
+        impl: FirestoreClaimsRepositoryImpl
+    ): ClaimsRepository
 }

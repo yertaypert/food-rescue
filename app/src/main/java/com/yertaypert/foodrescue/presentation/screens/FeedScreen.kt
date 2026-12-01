@@ -74,6 +74,7 @@ fun FeedScreen(
     onListingClick: (Int) -> Unit,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onActivityClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     locationStatus: LocationStatus = LocationStatus.Pending,
     onEnableLocationClick: () -> Unit = {},
@@ -131,7 +132,7 @@ fun FeedScreen(
 //                )
                 NavigationBarItem(
                     selected = false,
-                    onClick = {},
+                    onClick = onActivityClick,
                     icon = { Icon(Icons.Outlined.Checklist, contentDescription = null) },
                     label = { Text("Activity") }
                 )
@@ -222,6 +223,7 @@ fun FeedScreen(
 fun FeedRoute(
     onListingClick: (Int) -> Unit,
     onProfileClick: () -> Unit,
+    onActivityClick: () -> Unit,
     viewModel: FeedViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -290,6 +292,7 @@ fun FeedRoute(
         onRetry = viewModel::onRetry,
         onListingClick = onListingClick,
         onProfileClick = onProfileClick,
+        onActivityClick = onActivityClick,
         locationStatus = locationStatus,
         onEnableLocationClick = {
             if (permanentlyDenied) openAppSettings() else permissionLauncher.launch(locationPermission)
