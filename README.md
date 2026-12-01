@@ -85,7 +85,7 @@ firebase login
 firebase deploy --only firestore:rules
 ```
 
-Every sign-up writes a `users/{uid}` document with `email`, `displayName`, `accountType` (`user` / `business`), `businessType`, `address`, and `createdAt`. Claimed listings are written to `users/{uid}/claims/{listingId}` with a snapshot of the listing and a server timestamp. The rules only let a signed-in user read and write their own profile and claims. Password reset uses Firebase's hosted email — no extra setup.
+Every sign-up writes a `users/{uid}` document with `email`, `displayName`, `accountType` (`user` / `business`), `businessType`, `address`, and `createdAt`. Claimed listings are written to `users/{uid}/claims/{listingId}` with a snapshot of the listing and a server timestamp. The rules only let a signed-in user read and write their own profile and any of their subcollections (including claims). Password reset uses Firebase's hosted email — no extra setup.
 
 ## Build & run
 
