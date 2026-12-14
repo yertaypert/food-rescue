@@ -1,7 +1,5 @@
 package com.yertaypert.foodrescue.data.repository
 
-import android.content.Context
-import android.location.Geocoder
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -10,6 +8,8 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
+import com.yertaypert.foodrescue.domain.location.AlmatyAddressLookup
+import com.yertaypert.foodrescue.domain.location.PILOT_CITY
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingDraft
@@ -20,13 +20,9 @@ import com.yertaypert.foodrescue.domain.model.pickupWindowLabel
 import com.yertaypert.foodrescue.domain.repository.InvalidPickupAddressException
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
-import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.tasks.await
-import java.io.IOException
 import java.util.Date
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -36,7 +32,7 @@ import kotlin.math.roundToInt
 class ListingRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val auth: FirebaseAuth,
-    @param:ApplicationContext private val context: Context
+    private val addressLookup: AlmatyAddressLookup
 ) : ListingRepository {
     private val listings = firestore.collection("listings")
     private val pickups = firestore.collection("pickupAddresses")
@@ -63,10 +59,7 @@ class ListingRepositoryImpl @Inject constructor(
     override suspend fun publish(draft: ListingDraft) {
         val uid = userId()
         val giverName = approvals.document(uid).get(Source.SERVER).await().requiredString("businessName")
-        val location = resolveAddress(draft.address)
-        val area = location.locality?.takeIf(String::isNotBlank)
-            ?: location.subAdminArea?.takeIf(String::isNotBlank)
-            ?: location.adminArea?.takeIf(String::isNotBlank)
+        val location = addressLookup.search(draft.address).singleOrNull()
             ?: throw InvalidPickupAddressException()
         val listing = listings.document()
         firestore.runTransaction { transaction ->
@@ -76,7 +69,7 @@ class ListingRepositoryImpl @Inject constructor(
                 "title" to draft.title,
                 "description" to draft.description,
                 "category" to draft.category.name,
-                "area" to area,
+                "area" to PILOT_CITY,
                 "latitudeCell" to (location.latitude * 100).roundToInt(),
                 "longitudeCell" to (location.longitude * 100).roundToInt(),
                 "pickupStart" to Timestamp(Date(draft.pickupStartMillis)),
@@ -158,18 +151,6 @@ class ListingRepositoryImpl @Inject constructor(
 
     override suspend fun getPickupAddress(listingId: String) =
         pickups.document(listingId).get(Source.SERVER).await().requiredString("address")
-
-    @Suppress("DEPRECATION")
-    private suspend fun resolveAddress(address: String) = runInterruptible(Dispatchers.IO) {
-        if (!Geocoder.isPresent()) throw InvalidPickupAddressException()
-        val location = try {
-            Geocoder(context).getFromLocationName(address, 1)?.firstOrNull()
-        } catch (_: IOException) {
-            null
-        }
-        location?.takeIf { it.hasLatitude() && it.hasLongitude() && it.thoroughfare?.isNotBlank() == true }
-            ?: throw InvalidPickupAddressException()
-    }
 
     private fun userId() = checkNotNull(auth.currentUser).uid
 

@@ -18,12 +18,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.LocationOff
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
@@ -31,6 +34,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -52,6 +56,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.yertaypert.foodrescue.domain.model.Category
+import com.yertaypert.foodrescue.domain.location.FeedLocationMode
+import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.presentation.components.CategoryChip
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.components.EndingSoonCard
@@ -73,9 +79,9 @@ fun FeedScreen(
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
     onNotificationsClick: () -> Unit = {},
-    locationStatus: LocationStatus = LocationStatus.Pending,
-    onEnableLocationClick: () -> Unit = {},
-    onRetryLocationClick: () -> Unit = {},
+    location: FeedLocationUiState = FeedLocationUiState(),
+    onLocationClick: () -> Unit = {},
+    onUseDeviceLocation: () -> Unit = {},
     onLocationServicesClick: () -> Unit = {}
 ) {
     val selectedCategory = (uiState as? FeedUiState.Success)?.selectedCategory
@@ -85,22 +91,14 @@ fun FeedScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = if (locationStatus is LocationStatus.Denied ||
-                                locationStatus is LocationStatus.ServicesOff
-                            ) {
-                                Icons.Outlined.LocationOff
-                            } else {
-                                Icons.Outlined.LocationOn
-                            },
-                            contentDescription = null
-                        )
+                    TextButton(onClick = onLocationClick) {
+                        Icon(Icons.Outlined.LocationOn, contentDescription = null)
                         Text(
-                            text = locationTitle(locationStatus),
-                            modifier = Modifier.padding(start = Spacing.sm),
+                            text = locationTitle(location.activeMode),
+                            modifier = Modifier.padding(horizontal = Spacing.xs),
                             style = MaterialTheme.typography.titleMedium
                         )
+                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Change feed location")
                     }
                 },
                 actions = {
@@ -119,28 +117,28 @@ fun FeedScreen(
             contentPadding = PaddingValues(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            when (locationStatus) {
-                LocationStatus.Denied -> item(key = "location_banner") {
+            when (location.deviceStatus) {
+                DeviceLocationStatus.Denied -> item(key = "location_banner") {
                     LocationBanner(
-                        message = "Location is off — showing all listings.",
+                        message = "Location permission is off.",
                         actionLabel = "Enable",
-                        onAction = onEnableLocationClick
+                        onAction = onUseDeviceLocation
                     )
                 }
 
-                LocationStatus.ServicesOff -> item(key = "location_banner") {
+                DeviceLocationStatus.ServicesOff -> item(key = "location_banner") {
                     LocationBanner(
-                        message = "Location services are off — showing all listings.",
+                        message = "Device location services are off.",
                         actionLabel = "Turn on",
                         onAction = onLocationServicesClick
                     )
                 }
 
-                LocationStatus.NoFix -> item(key = "location_banner") {
+                DeviceLocationStatus.NoFix -> item(key = "location_banner") {
                     LocationBanner(
-                        message = "We couldn't get a location fix — try again, ideally near a window.",
+                        message = "Current location is unavailable.",
                         actionLabel = "Retry",
-                        onAction = onRetryLocationClick
+                        onAction = onUseDeviceLocation
                     )
                 }
 
@@ -178,7 +176,7 @@ fun FeedScreen(
                             }
                         }
                     }
-                    item { SectionHeader(title = if (locationStatus is LocationStatus.Granted) "Near you" else "Available pickups") }
+                    item { SectionHeader(title = if (location.activeLocation != null) "Closest pickups" else "Available pickups") }
                     items(state.listings, key = { it.id }) { listing ->
                         ListingCard(
                             listing = listing,
@@ -204,13 +202,14 @@ fun FeedRoute(
 ) {
     TrackScreenView("feed")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val locationStatus by viewModel.locationStatus.collectAsStateWithLifecycle()
+    val location by viewModel.location.collectAsStateWithLifecycle()
+    val addressEditor by viewModel.addressEditor.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     val locationPermission = Manifest.permission.ACCESS_COARSE_LOCATION
 
     var askedOnce by rememberSaveable { mutableStateOf(false) }
-    var permanentlyDenied by rememberSaveable { mutableStateOf(false) }
+    var showLocationPicker by rememberSaveable { mutableStateOf(false) }
 
     fun isLocationPermissionGranted(): Boolean =
         ContextCompat.checkSelfPermission(context, locationPermission) ==
@@ -232,23 +231,21 @@ fun FeedRoute(
     ) { granted ->
         askedOnce = true
         if (granted) {
-            permanentlyDenied = false
             viewModel.onLocationPermissionGranted()
         } else {
-            // No rationale offered means "don't ask again" was chosen.
-            permanentlyDenied = activity?.let {
-                !ActivityCompat.shouldShowRequestPermissionRationale(it, locationPermission)
-            } ?: true
             viewModel.onLocationPermissionDenied()
         }
     }
 
-    // Ask once, right when the feed (the start destination) first appears.
-    LaunchedEffect(Unit) {
+    fun useDeviceLocation() {
+        viewModel.selectLocationMode(FeedLocationMode.Current)
         if (isLocationPermissionGranted()) {
             viewModel.onLocationPermissionGranted()
-        } else if (!askedOnce) {
-            askedOnce = true
+        } else if (askedOnce && activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, locationPermission)
+        ) {
+            openAppSettings()
+        } else {
             permissionLauncher.launch(locationPermission)
         }
     }
@@ -258,7 +255,7 @@ fun FeedRoute(
         viewModel.onResume()
         if (isLocationPermissionGranted()) {
             viewModel.onLocationPermissionGranted()
-        } else if (askedOnce) {
+        } else {
             viewModel.onLocationPermissionDenied()
         }
     }
@@ -273,16 +270,117 @@ fun FeedRoute(
             onListingClick = onListingClick,
             onProfileClick = onProfileClick,
             onNotificationsClick = onNotificationsClick,
-            locationStatus = locationStatus,
-            onEnableLocationClick = {
-                if (permanentlyDenied) openAppSettings() else permissionLauncher.launch(locationPermission)
-            },
-            onRetryLocationClick = viewModel::onRetryLocation,
+            location = location,
+            onLocationClick = { showLocationPicker = true },
+            onUseDeviceLocation = ::useDeviceLocation,
             onLocationServicesClick = { openLocationSettings() }
+        )
+    }
+    if (showLocationPicker) {
+        LocationPicker(
+            location = location,
+            onDismiss = { showLocationPicker = false },
+            onUseCurrent = {
+                showLocationPicker = false
+                useDeviceLocation()
+            },
+            onUseSaved = {
+                viewModel.selectLocationMode(FeedLocationMode.SavedAddress)
+                showLocationPicker = false
+            },
+            onAllAlmaty = {
+                viewModel.selectLocationMode(FeedLocationMode.AllAlmaty)
+                showLocationPicker = false
+            },
+            onEditAddress = {
+                showLocationPicker = false
+                viewModel.openAddressEditor()
+            },
+            onRemove = viewModel::removeSavedAddress
+        )
+    }
+    addressEditor?.let { editor ->
+        AddressEditor(
+            editor = editor,
+            onEdit = viewModel::editAddress,
+            onSearch = viewModel::searchAddress,
+            onConfirm = viewModel::confirmAddress,
+            onDismiss = viewModel::closeAddressEditor
         )
     }
 }
 
+@Composable
+private fun LocationPicker(
+    location: FeedLocationUiState,
+    onDismiss: () -> Unit,
+    onUseCurrent: () -> Unit,
+    onUseSaved: () -> Unit,
+    onAllAlmaty: () -> Unit,
+    onEditAddress: () -> Unit,
+    onRemove: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Feed location") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                TextButton(onClick = onUseCurrent) { Text("Use current location") }
+                val savedAddress = location.preference.savedAddress
+                if (savedAddress == null) {
+                    TextButton(onClick = onEditAddress) { Text("Enter address") }
+                } else {
+                    TextButton(onClick = onUseSaved) { Text("Use saved address") }
+                    Text(savedAddress.displayName, style = MaterialTheme.typography.bodyMedium)
+                    Row {
+                        TextButton(onClick = onEditAddress) { Text("Edit address") }
+                        TextButton(onClick = onRemove) { Text("Remove address") }
+                    }
+                }
+                TextButton(onClick = onAllAlmaty) { Text("All Almaty") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+    )
+}
+
+@Composable
+private fun AddressEditor(
+    editor: AddressEditorUiState,
+    onEdit: (String) -> Unit,
+    onSearch: () -> Unit,
+    onConfirm: (LocationData) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Find an address in Almaty") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                OutlinedTextField(
+                    value = editor.query,
+                    onValueChange = { if (it.length <= 300) onEdit(it) },
+                    label = { Text("Street and building number") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (editor.searching) Text("Searching…")
+                editor.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (editor.matches.isNotEmpty()) Text("Choose an address to save on this device.")
+                editor.matches.forEach { match ->
+                    TextButton(onClick = { onConfirm(match) }) { Text(match.displayName) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSearch, enabled = !editor.searching) { Text("Search") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
 
 @Composable
 private fun LoadingState() {
@@ -291,11 +389,10 @@ private fun LoadingState() {
     }
 }
 
-private fun locationTitle(status: LocationStatus): String = when (status) {
-    is LocationStatus.Granted -> status.displayName
-    LocationStatus.Pending -> "Nearby"
-    LocationStatus.Denied, LocationStatus.ServicesOff -> "Location off"
-    LocationStatus.NoFix -> "Location unavailable"
+private fun locationTitle(mode: FeedLocationMode): String = when (mode) {
+    FeedLocationMode.AllAlmaty -> "All Almaty"
+    FeedLocationMode.Current -> "Current location"
+    FeedLocationMode.SavedAddress -> "Saved address"
 }
 
 @Composable

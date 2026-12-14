@@ -22,12 +22,15 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 
 ### Location (proximity feature)
 
-The app requests coarse location on first launch. When a fix is available, it estimates distance from rounded listing coordinates. The feed stays browsable in every permission state:
+The feed opens to **All Almaty** on first launch. Use the location selector to request approximate device location or find and save an Almaty street address. The saved address stays on the device and is available to guests and signed-in users.
 
-- **Allowed** — the feed header shows the device's real location: city/area resolved via the built-in Geocoder, falling back to raw coordinates
-- **Denied** — a banner explains that all listings are still shown, with an **Enable** button that re-opens the dialog; after "Don't ask again" the button opens the app's system settings page instead
-- **Device location services off** — a banner with a **Turn on** button that opens the device's location settings; once enabled, the header updates automatically
-- **Permission granted but no fix** (or a 5-second timeout) — a banner with a **Retry** button
+- To save an address, choose **Enter address**, type a street and building number such as `82 Abay Avenue` or `проспект Абая 82`, then tap **Search** and confirm a match. The selector lets you edit or remove it later.
+- FoodRescue appends **Almaty, Kazakhstan** and asks Android’s geocoder for up to five candidates. It shows results in Almaty with a street name, a matching building number, and usable coordinates. The phone’s provider may use the internet. FoodRescue needs no Maps API key and incurs no per-search charge. [Android Geocoder documentation](https://developer.android.com/reference/android/location/Geocoder)
+- With a device fix or saved address, the feed sorts available Almaty listings by approximate distance from rounded pickup coordinates. **Ending soon** always uses pickup deadlines.
+- If current location is unavailable, the feed uses the saved address when available and otherwise sorts by pickup deadline. Choose **All Almaty** to use deadline order at any time.
+- Publishing requires an approved business and a single matching Almaty address. A geocoder match provides an estimated pickup location. Business approval is handled separately in Firebase. The exact pickup address is available to the donor and the active claimant.
+
+The address feature uses the existing Firestore setup.
 
 ### Push notifications (FCM)
 
@@ -60,7 +63,7 @@ Normal reports can take up to 24 hours.
 | Permission | Why | Behaviour |
 |---|---|---|
 | `INTERNET` | Connects to Firebase services | Granted automatically at install |
-| `ACCESS_COARSE_LOCATION` | Shows the current area and estimates pickup distances | Runtime permission requested on first launch. See [Location](#location-proximity-feature) |
+| `ACCESS_COARSE_LOCATION` | Estimates pickup distances from the device | Requested when the user chooses **Use current location**. See [Location](#location-proximity-feature) |
 | `POST_NOTIFICATIONS` | Shows push notifications | Runtime permission on Android 13+, requested after sign-in or from the feed's bell icon |
 
 ## Tech stack
@@ -82,13 +85,13 @@ app/src/main/java/com/yertaypert/foodrescue/
 ├── data/
 │   ├── analytics/                  # Firebase Analytics implementation
 │   ├── local/                      # Compose preview data
-│   ├── location/                   # Fused-location provider implementation
+│   ├── location/                   # Device location, address lookup, and local preferences
 │   ├── notifications/              # FCM service + notification helper
 │   ├── remote/                     # Legacy recipe API and mapper
 │   └── repository/                 # Repository implementations
 ├── di/                             # Firebase providers and repository bindings
 ├── domain/
-│   ├── location/                   # LocationProvider interface + LocationOutcome
+│   ├── location/                   # Device location, address lookup, and preference contracts
 │   ├── model/                      # Listings, reservations, profiles, and location
 │   └── repository/                 # Repository interfaces
 └── presentation/

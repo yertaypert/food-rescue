@@ -166,8 +166,8 @@ private fun ListingForm(
                     if (enabled) category = Category.entries.first { it.label == label }
                 })
                 OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), enabled = enabled,
-                    label = { Text("Street address and city") },
-                    supportingText = { Text("Shared with the person who reserves the listing.") })
+                    label = { Text("Almaty street and building number") },
+                    supportingText = { Text("The exact address is shared with the person who reserves the listing.") })
                 OutlinedTextField(start, { start = it }, Modifier.fillMaxWidth(), enabled = enabled,
                     label = { Text("Pickup starts") }, singleLine = true)
                 OutlinedTextField(end, { end = it }, Modifier.fillMaxWidth(), enabled = enabled,

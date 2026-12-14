@@ -4,6 +4,10 @@ import android.location.Location
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.domain.location.AlmatyAddressLookup
+import com.yertaypert.foodrescue.domain.location.FeedLocationMode
+import com.yertaypert.foodrescue.domain.location.FeedLocationPreference
+import com.yertaypert.foodrescue.domain.location.FeedLocationPreferences
 import com.yertaypert.foodrescue.domain.location.LocationOutcome
 import com.yertaypert.foodrescue.domain.location.LocationProvider
 import com.yertaypert.foodrescue.domain.model.Category
@@ -27,21 +31,26 @@ private const val TAG = "FeedViewModel"
 class FeedViewModel @Inject constructor(
     private val listingRepository: ListingRepository,
     private val favouritesRepository: FavouritesRepository,
-    private val locationProvider: LocationProvider
+    private val locationProvider: LocationProvider,
+    private val addressLookup: AlmatyAddressLookup,
+    private val locationPreferences: FeedLocationPreferences
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<FeedUiState>(FeedUiState.Loading)
     val uiState: StateFlow<FeedUiState> = _uiState.asStateFlow()
 
-    private val _locationStatus = MutableStateFlow<LocationStatus>(LocationStatus.Pending)
-    val locationStatus: StateFlow<LocationStatus> = _locationStatus.asStateFlow()
+    private val _location = MutableStateFlow(FeedLocationUiState(locationPreferences.read()))
+    val location: StateFlow<FeedLocationUiState> = _location.asStateFlow()
+
+    private val _addressEditor = MutableStateFlow<AddressEditorUiState?>(null)
+    val addressEditor: StateFlow<AddressEditorUiState?> = _addressEditor.asStateFlow()
 
     private var allListings: List<Listing> = emptyList()
     private var accountId: String? = null
     private var selectedCategory: Category? = null
     private var favouriteIds: Set<String> = emptySet()
-    private var viewerLocation: LocationData? = null
     private var locationRequest: Job? = null
+    private var addressRequest: Job? = null
     private var listingSubscription: Job? = null
 
     init {
@@ -89,8 +98,20 @@ class FeedViewModel @Inject constructor(
         if (_uiState.value is FeedUiState.Success) _uiState.value = successState()
     }
 
+    fun selectLocationMode(mode: FeedLocationMode) {
+        val preference = _location.value.preference
+        if (mode == FeedLocationMode.SavedAddress && preference.savedAddress == null) return
+        if (mode == preference.mode) return
+        updateLocationPreference(preference.copy(mode = mode))
+    }
+
     fun onLocationPermissionGranted() {
-        locationRequest?.cancel()
+        if (_location.value.preference.mode != FeedLocationMode.Current ||
+            locationRequest?.isActive == true
+        ) return
+        if (_location.value.deviceFix == null) {
+            _location.value = _location.value.copy(deviceStatus = DeviceLocationStatus.Pending)
+        }
         locationRequest = viewModelScope.launch {
             val outcome = try {
                 locationProvider.getCurrentLocation()
@@ -99,24 +120,98 @@ class FeedViewModel @Inject constructor(
             } catch (e: Exception) {
                 LocationOutcome.NoFix
             }
-            viewerLocation = (outcome as? LocationOutcome.Success)?.data
-            refreshAvailableListings()
-            _locationStatus.value = when (outcome) {
-                is LocationOutcome.Success -> LocationStatus.Granted(outcome.data.displayName)
-                LocationOutcome.ServicesOff -> LocationStatus.ServicesOff
-                LocationOutcome.NoFix -> LocationStatus.NoFix
+            val status = when (outcome) {
+                is LocationOutcome.Success -> DeviceLocationStatus.Ready
+                LocationOutcome.ServicesOff -> DeviceLocationStatus.ServicesOff
+                LocationOutcome.NoFix -> DeviceLocationStatus.NoFix
             }
+            _location.value = _location.value.copy(
+                deviceStatus = status,
+                deviceFix = (outcome as? LocationOutcome.Success)?.data
+            )
+            refreshAvailableListings()
         }
     }
 
     fun onLocationPermissionDenied() {
+        if (_location.value.preference.mode != FeedLocationMode.Current) return
         locationRequest?.cancel()
-        viewerLocation = null
+        _location.value = _location.value.copy(
+            deviceStatus = DeviceLocationStatus.Denied,
+            deviceFix = null
+        )
         refreshAvailableListings()
-        _locationStatus.value = LocationStatus.Denied
     }
 
-    fun onRetryLocation() = onLocationPermissionGranted()
+    fun openAddressEditor() {
+        _addressEditor.value = AddressEditorUiState(query = _location.value.preference.addressQuery.orEmpty())
+    }
+
+    fun closeAddressEditor() {
+        addressRequest?.cancel()
+        _addressEditor.value = null
+    }
+
+    fun editAddress(query: String) {
+        addressRequest?.cancel()
+        _addressEditor.value = AddressEditorUiState(query = query)
+    }
+
+    fun searchAddress() {
+        val editor = _addressEditor.value ?: return
+        if (editor.searching) return
+        val query = editor.query.trim()
+        if (query.length !in 1..300 || query.none(Char::isDigit)) {
+            _addressEditor.value = editor.copy(error = "Enter a street and building number.")
+            return
+        }
+        _addressEditor.value = editor.copy(searching = true, matches = emptyList(), error = null)
+        addressRequest = viewModelScope.launch {
+            val matches = try {
+                addressLookup.search(query)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _addressEditor.value = editor.copy(
+                    matches = emptyList(),
+                    error = "Address search is unavailable. Try again."
+                )
+                return@launch
+            }
+            _addressEditor.value = editor.copy(
+                matches = matches,
+                error = if (matches.isEmpty()) "No matching Almaty address. Check the street and building number." else null
+            )
+        }
+    }
+
+    fun confirmAddress(address: LocationData) {
+        val editor = _addressEditor.value ?: return
+        if (address !in editor.matches) return
+        updateLocationPreference(
+            FeedLocationPreference(FeedLocationMode.SavedAddress, address, editor.query.trim())
+        )
+        closeAddressEditor()
+    }
+
+    fun removeSavedAddress() {
+        val state = _location.value
+        val mode = if (state.activeMode == FeedLocationMode.SavedAddress) FeedLocationMode.AllAlmaty
+            else state.preference.mode
+        updateLocationPreference(FeedLocationPreference(mode))
+    }
+
+    private fun updateLocationPreference(preference: FeedLocationPreference) {
+        val state = _location.value
+        _location.value = if (state.preference.mode == preference.mode) {
+            state.copy(preference = preference)
+        } else {
+            locationRequest?.cancel()
+            FeedLocationUiState(preference)
+        }
+        locationPreferences.save(preference)
+        refreshAvailableListings()
+    }
 
     private fun loadListings() {
         listingSubscription?.cancel()
@@ -137,21 +232,17 @@ class FeedViewModel @Inject constructor(
     }
 
     private fun successState(): FeedUiState.Success {
-        val now = System.currentTimeMillis()
-        val available = allListings.filter {
-            it.isAvailable(now) && (selectedCategory == null || it.category == selectedCategory)
-        }.map { it.atTime(now).copy(distanceKm = distanceTo(it)) }
-        val byDeadline = available.sortedBy { it.pickupEndMillis }
-        return FeedUiState.Success(
-            listings = byDeadline.sortedBy { it.distanceKm ?: Double.MAX_VALUE },
-            endingSoon = byDeadline.take(5),
+        val origin = _location.value.activeLocation
+        return availableAlmatyFeed(
+            listings = allListings,
+            now = System.currentTimeMillis(),
             selectedCategory = selectedCategory,
             favouriteIds = favouriteIds
-        )
+        ) { distanceTo(origin, it) }
     }
 
-    private fun distanceTo(listing: Listing): Double? {
-        val viewer = viewerLocation ?: return null
+    private fun distanceTo(viewer: LocationData?, listing: Listing): Double? {
+        if (viewer == null) return null
         val latitude = listing.latitude ?: return null
         val longitude = listing.longitude ?: return null
         val result = FloatArray(1)

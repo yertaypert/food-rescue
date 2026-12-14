@@ -3,6 +3,7 @@ package com.yertaypert.foodrescue.presentation.screens
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.domain.location.AddressLookupUnavailableException
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingDraft
@@ -97,7 +98,8 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
         val error = when {
             draft.title.length !in 1..100 -> "Enter a food name between 1 and 100 characters."
             draft.description.length !in 1..1000 -> "Enter a description between 1 and 1,000 characters."
-            draft.address.length !in 1..300 -> "Enter a street address with the city."
+            draft.address.length !in 1..300 || draft.address.none(Char::isDigit) ->
+                "Enter an Almaty street and building number."
             draft.pickupStartMillis >= draft.pickupEndMillis -> "Pickup must end after it starts."
             draft.pickupEndMillis <= System.currentTimeMillis() -> "Choose a pickup window that ends in the future."
             else -> null
@@ -138,7 +140,8 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
             } catch (e: Exception) {
                 Log.w("MyListingsViewModel", fallbackMessage, e)
                 val message = when (e) {
-                    is InvalidPickupAddressException -> "Could not find that address. Check the street and city, then try again."
+                    is InvalidPickupAddressException -> "Enter a more specific Almaty street and building number."
+                    is AddressLookupUnavailableException -> "Address search is unavailable. Try again."
                     is ListingUnavailableException -> "This listing has changed. Check its current status."
                     else -> fallbackMessage
                 }
