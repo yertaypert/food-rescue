@@ -9,5 +9,6 @@ data class SignUpUiState(
     val passwordError: String? = null,
     val submitError: String? = null,
     val isSubmitting: Boolean = false,
+    val profileSavePending: Boolean = false,
     val isAccountCreated: Boolean = false
 )

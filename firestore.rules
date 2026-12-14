@@ -1,12 +1,154 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function signedIn() {
+      return request.auth != null;
     }
 
-    match /users/{userId}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+    function listingPath(id) {
+      return /databases/$(database)/documents/listings/$(id);
+    }
+
+    function addressPath(id) {
+      return /databases/$(database)/documents/pickupAddresses/$(id);
+    }
+
+    function reservationPath(id) {
+      return /databases/$(database)/documents/reservations/$(id);
+    }
+
+    function validText(value, maxLength) {
+      return value is string && value.size() <= maxLength && value.matches('.*[^\\s].*');
+    }
+
+    function validAddress(data) {
+      return data.keys().hasOnly(['address']) && validText(data.address, 300);
+    }
+
+    function validNewListing(id, data) {
+      let approval = /databases/$(database)/documents/pilotBusinesses/$(request.auth.uid);
+      return data.keys().hasOnly([
+          'ownerId', 'giverName', 'title', 'description', 'category', 'area',
+          'latitudeCell', 'longitudeCell', 'pickupStart', 'pickupEnd', 'status', 'activeReservationId'
+        ])
+        && data.ownerId == request.auth.uid
+        && exists(approval)
+        && data.giverName == get(approval).data.businessName
+        && validText(data.giverName, 120)
+        && validText(data.title, 100)
+        && validText(data.description, 1000)
+        && validText(data.area, 120)
+        && data.category in ['Bakery', 'Produce', 'Meals', 'Drinks', 'Dairy']
+        && data.latitudeCell is int && data.latitudeCell >= -9000 && data.latitudeCell <= 9000
+        && data.longitudeCell is int && data.longitudeCell >= -18000 && data.longitudeCell <= 18000
+        && data.pickupStart is timestamp && data.pickupEnd is timestamp
+        && data.pickupStart < data.pickupEnd && request.time < data.pickupEnd
+        && data.status == 'Available' && data.activeReservationId == ''
+        && !exists(addressPath(id)) && validAddress(getAfter(addressPath(id)).data);
+    }
+
+    function canReserve() {
+      let profile = /databases/$(database)/documents/users/$(request.auth.uid);
+      let approval = /databases/$(database)/documents/pilotBusinesses/$(request.auth.uid);
+      return exists(profile) && get(profile).data.accountType == 'user' && !exists(approval);
+    }
+
+    function validReservationCreation(id, listing, reservation) {
+      return reservation.keys().hasOnly([
+          'listingId', 'claimantId', 'ownerId', 'title', 'giverName', 'pickupStart',
+          'pickupEnd', 'status', 'updatedAt'
+        ])
+        && reservation.listingId == id
+        && canReserve()
+        && reservation.claimantId == request.auth.uid
+        && reservation.claimantId != listing.ownerId
+        && reservation.ownerId == listing.ownerId
+        && reservation.title == listing.title && reservation.giverName == listing.giverName
+        && reservation.pickupStart == listing.pickupStart && reservation.pickupEnd == listing.pickupEnd
+        && reservation.status == 'Reserved' && reservation.updatedAt == request.time;
+    }
+
+    function reserveListing(id, before, after) {
+      return before.status == 'Available' && request.time < before.pickupEnd
+        && after.status == 'Reserved'
+        && after.activeReservationId is string && after.activeReservationId.matches('[A-Za-z0-9]{20}')
+        && !exists(reservationPath(after.activeReservationId))
+        && validReservationCreation(id, before, getAfter(reservationPath(after.activeReservationId)).data);
+    }
+
+    function validFinish(before, after, reservation, next) {
+      return before.status == 'Reserved' && reservation.status == 'Reserved'
+        && after.activeReservationId == '' && request.time < before.pickupEnd
+        && ((request.auth.uid == reservation.claimantId && next.status == 'Cancelled'
+              && after.status == 'Available')
+          || (request.auth.uid == before.ownerId && request.time >= before.pickupStart
+              && next.status == 'PickedUp' && after.status == 'PickedUp'))
+        && next.updatedAt == request.time;
+    }
+
+    function finishListing(before, after) {
+      return before.status == 'Reserved' && before.activeReservationId != ''
+        && validFinish(before, after, get(reservationPath(before.activeReservationId)).data,
+          getAfter(reservationPath(before.activeReservationId)).data);
+    }
+
+    function claimantCanReadAddress(listing) {
+      return listing.status == 'Reserved' && request.time < listing.pickupEnd
+        && get(reservationPath(listing.activeReservationId)).data.claimantId == request.auth.uid;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.accountType in ['user', 'business'];
+      allow update: if signedIn() && request.auth.uid == userId
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountType']);
+    }
+
+    match /users/{userId}/{subcollection}/{document=**} {
+      allow read, write: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /pilotBusinesses/{userId} {
+      allow get: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /listings/{id} {
+      allow read: if true;
+      allow create: if signedIn() && validNewListing(id, request.resource.data);
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'activeReservationId'])
+        && (reserveListing(id, resource.data, request.resource.data)
+          || finishListing(resource.data, request.resource.data)
+          || (resource.data.status == 'Available' && request.time < resource.data.pickupEnd
+            && resource.data.ownerId == request.auth.uid
+            && request.resource.data.status == 'Withdrawn' && request.resource.data.activeReservationId == ''));
+    }
+
+    match /pickupAddresses/{id} {
+      allow get: if signedIn()
+        && (get(listingPath(id)).data.ownerId == request.auth.uid
+          || claimantCanReadAddress(get(listingPath(id)).data));
+      allow create: if signedIn() && validAddress(request.resource.data)
+        && !exists(listingPath(id)) && getAfter(listingPath(id)).data.ownerId == request.auth.uid;
+    }
+
+    match /reservations/{id} {
+      allow read: if signedIn()
+        && (resource.data.claimantId == request.auth.uid || resource.data.ownerId == request.auth.uid);
+      allow create: if signedIn()
+        && id.matches('[A-Za-z0-9]{20}') && request.resource.data.listingId is string
+        && get(listingPath(request.resource.data.listingId)).data.status == 'Available'
+        && request.time < get(listingPath(request.resource.data.listingId)).data.pickupEnd
+        && getAfter(listingPath(request.resource.data.listingId)).data.status == 'Reserved'
+        && getAfter(listingPath(request.resource.data.listingId)).data.activeReservationId == id
+        && validReservationCreation(request.resource.data.listingId,
+          get(listingPath(request.resource.data.listingId)).data, request.resource.data);
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && get(listingPath(resource.data.listingId)).data.activeReservationId == id
+        && validFinish(get(listingPath(resource.data.listingId)).data,
+          getAfter(listingPath(resource.data.listingId)).data, resource.data, request.resource.data);
     }
   }
 }

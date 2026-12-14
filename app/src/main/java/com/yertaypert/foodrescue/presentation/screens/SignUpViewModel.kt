@@ -1,6 +1,5 @@
 package com.yertaypert.foodrescue.presentation.screens
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yertaypert.foodrescue.domain.model.AccountType
@@ -20,7 +19,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-private const val TAG = "SignUpViewModel"
 
 @HiltViewModel
 class SignUpViewModel @Inject constructor(
@@ -32,20 +30,27 @@ class SignUpViewModel @Inject constructor(
     val uiState: StateFlow<SignUpUiState> = _uiState.asStateFlow()
 
     fun onNameChange(value: String) = _uiState.update {
-        it.copy(name = value, nameError = null, submitError = null)
+        if (it.profileSavePending) it else it.copy(name = value, nameError = null, submitError = null)
     }
 
     fun onEmailChange(value: String) = _uiState.update {
-        it.copy(email = value, emailError = null, submitError = null)
+        if (it.profileSavePending) it else it.copy(email = value, emailError = null, submitError = null)
     }
 
     fun onPasswordChange(value: String) = _uiState.update {
-        it.copy(password = value, passwordError = null, submitError = null)
+        if (it.profileSavePending) it else it.copy(password = value, passwordError = null, submitError = null)
     }
+
+    private var pendingProfile: UserProfile? = null
 
     fun onSubmit() {
         val state = _uiState.value
         if (state.isSubmitting) return
+        if (pendingProfile != null) {
+            _uiState.update { it.copy(isSubmitting = true, submitError = null) }
+            viewModelScope.launch { savePendingProfile() }
+            return
+        }
 
         val name = state.name.trim()
         val email = state.email.trim()
@@ -74,8 +79,15 @@ class SignUpViewModel @Inject constructor(
             }
             when (result) {
                 AuthResult.Success -> {
-                    saveProfile(uid = authRepository.currentUserId, email = email, name = name)
-                    _uiState.update { it.copy(isSubmitting = false, isAccountCreated = true) }
+                    pendingProfile = authRepository.currentUserId?.let { uid ->
+                        UserProfile(
+                            uid = uid,
+                            email = email,
+                            accountType = AccountType.USER,
+                            displayName = name
+                        )
+                    }
+                    savePendingProfile()
                 }
                 is AuthResult.Error -> _uiState.update {
                     it.copy(isSubmitting = false, submitError = result.error.toUserMessage())
@@ -86,19 +98,24 @@ class SignUpViewModel @Inject constructor(
 
     fun consumeAccountCreated() = _uiState.update { it.copy(isAccountCreated = false) }
 
-    private suspend fun saveProfile(uid: String?, email: String, name: String) {
-        val userId = uid ?: run {
-            Log.w(TAG, "No uid after sign-up; skipping profile save")
-            return
-        }
-        val saved = userProfileRepository.saveProfile(
-            UserProfile(
-                uid = userId,
-                email = email,
-                displayName = name,
-                accountType = AccountType.USER
+    private suspend fun savePendingProfile() {
+        val profile = pendingProfile
+        val saved = profile != null && authRepository.currentUserId == profile.uid &&
+            userProfileRepository.saveProfile(profile)
+        if (saved) pendingProfile = null
+        _uiState.update {
+            it.copy(
+                password = "",
+                isSubmitting = false,
+                isAccountCreated = saved,
+                profileSavePending = !saved && profile != null,
+                submitError = when {
+                    saved -> null
+                    profile == null || authRepository.currentUserId != profile.uid ->
+                        "Sign in again to check your account."
+                    else -> "Your account was created. Try saving your profile again."
+                }
             )
-        )
-        if (!saved) Log.w(TAG, "Profile save failed for $userId")
+        }
     }
 }

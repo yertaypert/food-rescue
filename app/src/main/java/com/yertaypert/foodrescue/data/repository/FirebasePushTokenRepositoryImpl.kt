@@ -5,6 +5,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 import com.google.firebase.messaging.FirebaseMessaging
+import com.yertaypert.foodrescue.BuildConfig
 import com.yertaypert.foodrescue.domain.repository.PushTokenRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
@@ -24,6 +25,7 @@ class FirebasePushTokenRepositoryImpl @Inject constructor(
 
     @Suppress("DEPRECATION")
     override suspend fun syncToken(): Boolean {
+        if (BuildConfig.USE_FIREBASE_EMULATOR) return false
         val uid = auth.currentUser?.uid ?: return false
         return try {
             val token = messaging.token.await()

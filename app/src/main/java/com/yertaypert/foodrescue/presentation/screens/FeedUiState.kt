@@ -10,7 +10,7 @@ sealed interface FeedUiState {
         val listings: List<Listing>,                  // already filtered
         val endingSoon: List<Listing>,                // already sorted
         val selectedCategory: Category?,
-        val favouriteIds: Set<Int>
+        val favouriteIds: Set<String>
     ) : FeedUiState
 
     data class Error(val message: String) : FeedUiState

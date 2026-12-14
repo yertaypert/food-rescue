@@ -11,7 +11,7 @@ class ListingFormattingTest {
     @Test
     fun formattedDistance_formatsImpreciseDecimalsToSingleDecimalPlace() {
         val listing = Listing(
-            id = 1,
+            id = "1",
             title = "Test",
             giverName = "Giver",
             distanceKm = 0.5000000000000001,
@@ -25,7 +25,7 @@ class ListingFormattingTest {
     @Test
     fun formattedDistance_formatsWholeNumberWithSingleDecimalPlace() {
         val listing = Listing(
-            id = 2,
+            id = "2",
             title = "Test",
             giverName = "Giver",
             distanceKm = 2.0,

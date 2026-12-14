@@ -6,6 +6,10 @@ plugins {
     alias(libs.plugins.google.services)
 }
 
+val useFirebaseEmulator = providers.gradleProperty("foodRescueFirebaseEmulator")
+    .map(String::toBoolean).orElse(false)
+val firebaseEmulatorHost = providers.gradleProperty("foodRescueFirebaseEmulatorHost").orElse("10.0.2.2")
+
 android {
     namespace = "com.yertaypert.foodrescue"
     compileSdk {
@@ -19,10 +23,26 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        buildConfigField("boolean", "USE_FIREBASE_EMULATOR", "false")
+        buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"10.0.2.2\"")
+        manifestPlaceholders["foodRescueCleartext"] = "false"
+        manifestPlaceholders["foodRescueFirebaseAutoInit"] = "true"
+
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
+        debug {
+            val local = useFirebaseEmulator.get()
+            val host = firebaseEmulatorHost.get()
+            require(host == "10.0.2.2" || host == "127.0.0.1") {
+                "Use 10.0.2.2 for the Android emulator or 127.0.0.1 with adb reverse."
+            }
+            buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"$host\"")
+            buildConfigField("boolean", "USE_FIREBASE_EMULATOR", local.toString())
+            manifestPlaceholders["foodRescueCleartext"] = local.toString()
+            manifestPlaceholders["foodRescueFirebaseAutoInit"] = (!local).toString()
+        }
         release {
             optimization {
                 enable = false
@@ -35,6 +55,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

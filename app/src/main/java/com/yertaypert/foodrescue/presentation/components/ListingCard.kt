@@ -56,7 +56,7 @@ fun ListingCard(
                 )
             }
             Text(
-                text = listing.formattedDistance,
+                text = listing.proximityLabel,
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1

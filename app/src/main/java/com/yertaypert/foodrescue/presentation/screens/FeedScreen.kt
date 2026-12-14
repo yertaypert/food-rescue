@@ -23,18 +23,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.LocationOff
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -42,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -70,12 +67,11 @@ import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 fun FeedScreen(
     uiState: FeedUiState,
     onCategorySelected: (Category) -> Unit,
-    onFavouriteClick: (Int) -> Unit,
+    onFavouriteClick: (String) -> Unit,
     onRetry: () -> Unit,
-    onListingClick: (Int) -> Unit,
+    onListingClick: (String) -> Unit,
     onProfileClick: () -> Unit,
     modifier: Modifier = Modifier,
-    onActivityClick: () -> Unit = {},
     onNotificationsClick: () -> Unit = {},
     locationStatus: LocationStatus = LocationStatus.Pending,
     onEnableLocationClick: () -> Unit = {},
@@ -116,28 +112,6 @@ fun FeedScreen(
                     }
                 }
             )
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = true,
-                    onClick = {},
-                    icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
-                    label = { Text("Feed") }
-                )
-//                NavigationBarItem(
-//                    selected = false,
-//                    onClick = {},
-//                    icon = { Icon(Icons.Outlined.AddCircleOutline, contentDescription = null) },
-//                    label = { Text("Post") }
-//                )
-                NavigationBarItem(
-                    selected = false,
-                    onClick = onActivityClick,
-                    icon = { Icon(Icons.Outlined.Checklist, contentDescription = null) },
-                    label = { Text("Activity") }
-                )
-            }
         }
     ) { innerPadding ->
         LazyColumn(
@@ -204,7 +178,7 @@ fun FeedScreen(
                             }
                         }
                     }
-                    item { SectionHeader(title = "Near you") }
+                    item { SectionHeader(title = if (locationStatus is LocationStatus.Granted) "Near you" else "Available pickups") }
                     items(state.listings, key = { it.id }) { listing ->
                         ListingCard(
                             listing = listing,
@@ -222,9 +196,9 @@ fun FeedScreen(
 // Route: knows the ViewModel
 @Composable
 fun FeedRoute(
-    onListingClick: (Int) -> Unit,
+    onListingClick: (String) -> Unit,
     onProfileClick: () -> Unit,
-    onActivityClick: () -> Unit,
+    accountId: String?,
     onNotificationsClick: () -> Unit,
     viewModel: FeedViewModel = hiltViewModel()
 ) {
@@ -281,6 +255,7 @@ fun FeedRoute(
 
     // Re-check on resume so enabling (or revoking) the permission in Settings is picked up.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.onResume()
         if (isLocationPermissionGranted()) {
             viewModel.onLocationPermissionGranted()
         } else if (askedOnce) {
@@ -288,22 +263,24 @@ fun FeedRoute(
         }
     }
 
-    FeedScreen(
-        uiState = uiState,
-        onCategorySelected = viewModel::onCategorySelected,
-        onFavouriteClick = viewModel::onFavouriteClick,
-        onRetry = viewModel::onRetry,
-        onListingClick = onListingClick,
-        onProfileClick = onProfileClick,
-        onActivityClick = onActivityClick,
-        onNotificationsClick = onNotificationsClick,
-        locationStatus = locationStatus,
-        onEnableLocationClick = {
-            if (permanentlyDenied) openAppSettings() else permissionLauncher.launch(locationPermission)
-        },
-        onRetryLocationClick = viewModel::onRetryLocation,
-        onLocationServicesClick = { openLocationSettings() }
-    )
+    LaunchedEffect(accountId) { viewModel.onAccountChanged(accountId) }
+    key(accountId) {
+        FeedScreen(
+            uiState = uiState,
+            onCategorySelected = viewModel::onCategorySelected,
+            onFavouriteClick = viewModel::onFavouriteClick,
+            onRetry = viewModel::onRetry,
+            onListingClick = onListingClick,
+            onProfileClick = onProfileClick,
+            onNotificationsClick = onNotificationsClick,
+            locationStatus = locationStatus,
+            onEnableLocationClick = {
+                if (permanentlyDenied) openAppSettings() else permissionLauncher.launch(locationPermission)
+            },
+            onRetryLocationClick = viewModel::onRetryLocation,
+            onLocationServicesClick = { openLocationSettings() }
+        )
+    }
 }
 
 

@@ -110,7 +110,7 @@ fun SignUpScreen(
             FormErrorText(uiState.submitError)
 
             AuthSubmitButton(
-                text = "Create account",
+                text = if (uiState.profileSavePending) "Retry saving profile" else "Create account",
                 isLoading = uiState.isSubmitting,
                 onClick = onSubmit,
                 modifier = Modifier

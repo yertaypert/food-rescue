@@ -5,18 +5,20 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yertaypert.foodrescue.domain.analytics.AnalyticsLogger
+import com.yertaypert.foodrescue.domain.model.ReservationStatus
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
-import com.yertaypert.foodrescue.domain.repository.ClaimsRepository
 import com.yertaypert.foodrescue.domain.repository.FavouritesRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
+import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
+import com.yertaypert.foodrescue.presentation.util.pickupClock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import retrofit2.HttpException
-import java.io.IOException
 import javax.inject.Inject
 
 private const val TAG = "DetailViewModel"
@@ -26,108 +28,99 @@ class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val listingRepository: ListingRepository,
     private val favouritesRepository: FavouritesRepository,
-    private val claimsRepository: ClaimsRepository,
     private val authRepository: AuthRepository,
     private val analyticsLogger: AnalyticsLogger
 ) : ViewModel() {
-
-    val listingId: Int = checkNotNull(savedStateHandle["listingId"])
-
+    private val listingId: String = checkNotNull(savedStateHandle["listingId"])
     private val _uiState = MutableStateFlow<DetailUiState>(DetailUiState.Loading)
-    val uiState: StateFlow<DetailUiState> = _uiState.asStateFlow()
-
-    private var favouriteIds: Set<Int> = emptySet()
+    val uiState = _uiState.asStateFlow()
+    private var subscription: Job? = null
+    private var observedUser: String? = null
 
     init {
-        Log.d(TAG, "init($listingId)")
-        loadListing()
-        viewModelScope.launch {
-            favouritesRepository.favouriteIds.collect { ids ->
-                favouriteIds = ids
-                (_uiState.value as? DetailUiState.Success)?.let { state ->
-                    _uiState.value = state.copy(isFavourite = listingId in ids)
-                }
-            }
+        observeListing()
+    }
+
+    fun onResume() {
+        if (observedUser != authRepository.currentUserId || _uiState.value is DetailUiState.Error) {
+            observeListing()
         }
     }
 
-    fun onFavouriteClick() {
-        favouritesRepository.toggleFavourite(listingId)
-    }
+    fun onRetry() = observeListing()
+
+    fun onFavouriteClick() = favouritesRepository.toggleFavourite(listingId)
 
     fun onClaimClick() {
         val state = _uiState.value as? DetailUiState.Success ?: return
+        if (!state.canReserve || state.isClaiming || state.isClaimed) return
         if (authRepository.currentUserId == null) {
             _uiState.value = state.copy(isAuthDialogVisible = true)
             return
         }
-        if (state.isClaimed || state.isClaiming) return
-
+        _uiState.value = state.copy(isClaiming = true, claimError = null)
         viewModelScope.launch {
-            val current = _uiState.value as? DetailUiState.Success ?: return@launch
-            _uiState.value = current.copy(isClaiming = true, claimError = null)
             try {
-                claimsRepository.claim(current.listing)
-                analyticsLogger.logClaimCreated(current.listing)
-                (_uiState.value as? DetailUiState.Success)?.let {
-                    _uiState.value = it.copy(isClaimed = true, isClaiming = false)
-                }
+                listingRepository.reserve(listingId)
+                updateSuccess { it.copy(isClaimed = true, isClaiming = false, canReserve = false) }
+                analyticsLogger.logClaimCreated(state.listing)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Could not claim listing ${current.listing.id}", e)
-                (_uiState.value as? DetailUiState.Success)?.let {
-                    _uiState.value = it.copy(
+                Log.w(TAG, "Reservation failed for $listingId", e)
+                updateSuccess {
+                    val unavailable = e is ListingUnavailableException || !it.canReserve
+                    it.copy(
                         isClaiming = false,
-                        claimError = "Could not save your claim. Check your connection and try again."
+                        canReserve = !unavailable,
+                        claimError = if (unavailable) "This listing is no longer available."
+                        else "Could not reserve this listing. Check your connection and try again."
                     )
                 }
             }
         }
     }
 
-    fun onAuthDialogDismiss() {
-        (_uiState.value as? DetailUiState.Success)?.let { state ->
-            _uiState.value = state.copy(isAuthDialogVisible = false)
-        }
+    fun onAuthDialogDismiss() = updateSuccess { it.copy(isAuthDialogVisible = false) }
+
+    private fun updateSuccess(transform: (DetailUiState.Success) -> DetailUiState.Success) {
+        val current = _uiState.value as? DetailUiState.Success ?: return
+        _uiState.value = transform(current)
     }
 
-    fun onRetry() = loadListing()
-
-    private fun loadListing() {
-        viewModelScope.launch {
+    private fun observeListing() {
+        subscription?.cancel()
+        observedUser = authRepository.currentUserId
+        val uid = observedUser
+        subscription = viewModelScope.launch {
             _uiState.value = DetailUiState.Loading
             try {
-                val listing = listingRepository.getListing(listingId)
-                _uiState.value = if (listing == null) {
-                    DetailUiState.NotFound
-                } else {
-                    DetailUiState.Success(
-                        listing = listing,
-                        isFavourite = listingId in favouriteIds,
-                        isClaimed = claimsRepository.isClaimed(listingId)
-                    )
-                }
-            } catch (e: IOException) {
-                _uiState.value = DetailUiState.Error(
-                    "No internet connection. Check your connection and try again."
-                )
-            } catch (e: HttpException) {
-                _uiState.value = DetailUiState.Error(
-                    "Server error (${e.code()}). Please try again later."
-                )
+                val reservations = if (uid == null) flowOf(emptyList()) else listingRepository.observeReservations()
+                combine(
+                    listingRepository.observeListing(listingId), favouritesRepository.favouriteIds,
+                    reservations, pickupClock()
+                ) { listing, favourites, mine, now ->
+                    if (listing == null) {
+                        DetailUiState.NotFound
+                    } else {
+                        val current = _uiState.value as? DetailUiState.Success ?: DetailUiState.Success(listing)
+                        current.copy(
+                            listing = listing.atTime(now),
+                            isFavourite = listingId in favourites,
+                            isClaimed = mine.any {
+                                it.listingId == listingId && it.id == listing.activeReservationId &&
+                                    it.statusAt(now) == ReservationStatus.Reserved
+                            },
+                            canReserve = listing.isAvailable(now) && listing.ownerId != uid
+                        )
+                    }
+                }.collect { _uiState.value = it }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _uiState.value = DetailUiState.Error(
-                    "Something went wrong. Please try again."
-                )
+                Log.w(TAG, "Could not load listing $listingId", e)
+                _uiState.value = DetailUiState.Error("Could not load this listing. Try again.")
             }
         }
-    }
-
-    override fun onCleared() {
-        Log.d(TAG, "onCleared")
-        super.onCleared()
     }
 }

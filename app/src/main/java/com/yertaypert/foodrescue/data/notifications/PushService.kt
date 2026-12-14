@@ -1,6 +1,7 @@
 package com.yertaypert.foodrescue.data.notifications
 
 import android.util.Log
+import com.yertaypert.foodrescue.BuildConfig
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
@@ -16,6 +17,7 @@ class PushService : FirebaseMessagingService() {
     @Suppress("DEPRECATION")
     override fun onNewToken(token: String) {
         super.onNewToken(token)
+        if (BuildConfig.USE_FIREBASE_EMULATOR) return
         Log.d(TAG, "New FCM token: $token")
 
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return

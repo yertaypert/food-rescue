@@ -72,7 +72,7 @@ fun EndingSoonCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${listing.giverName} · ${listing.formattedDistance}",
+                text = "${listing.giverName} · ${listing.proximityLabel}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

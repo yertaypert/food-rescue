@@ -3,7 +3,7 @@ package com.yertaypert.foodrescue.domain.repository
 import kotlinx.coroutines.flow.StateFlow
 
 interface FavouritesRepository {
-    val favouriteIds: StateFlow<Set<Int>>
+    val favouriteIds: StateFlow<Set<String>>
 
-    fun toggleFavourite(id: Int)
+    fun toggleFavourite(id: String)
 }

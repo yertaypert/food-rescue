@@ -1,0 +1,43 @@
+package com.yertaypert.foodrescue.domain.model
+
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+enum class ListingStatus { Available, Reserved, PickedUp, Withdrawn }
+enum class ReservationStatus(val label: String) {
+    Reserved("Reserved"), PickedUp("Picked up"), Cancelled("Cancelled"), Expired("Expired")
+}
+
+data class ListingDraft(
+    val title: String,
+    val description: String,
+    val category: Category,
+    val address: String,
+    val pickupStartMillis: Long,
+    val pickupEndMillis: Long
+)
+
+data class Reservation(
+    val id: String,
+    val listingId: String,
+    val title: String,
+    val giverName: String,
+    val pickupStartMillis: Long,
+    val pickupEndMillis: Long,
+    val status: ReservationStatus,
+    val updatedAtMillis: Long
+) {
+    fun statusAt(now: Long) = if (status == ReservationStatus.Reserved && now >= pickupEndMillis) {
+        ReservationStatus.Expired
+    } else {
+        status
+    }
+}
+
+fun pickupWindowLabel(start: Long, end: Long): String {
+    val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
+        .withZone(ZoneId.systemDefault())
+    return "${formatter.format(Instant.ofEpochMilli(start))} – ${formatter.format(Instant.ofEpochMilli(end))}"
+}

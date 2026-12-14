@@ -11,6 +11,9 @@ import com.yertaypert.foodrescue.domain.repository.AuthError
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.AuthResult
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,6 +30,12 @@ class FirebaseAuthRepositoryImpl @Inject constructor(
 
     override val currentUserEmail: String?
         get() = firebaseAuth.currentUser?.email
+
+    override fun observeUserId() = callbackFlow {
+        val listener = FirebaseAuth.AuthStateListener { trySend(it.currentUser?.uid) }
+        firebaseAuth.addAuthStateListener(listener)
+        awaitClose { firebaseAuth.removeAuthStateListener(listener) }
+    }.distinctUntilChanged()
 
     override suspend fun signUp(
         email: String,

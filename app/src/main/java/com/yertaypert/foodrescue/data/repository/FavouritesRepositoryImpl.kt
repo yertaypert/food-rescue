@@ -10,10 +10,10 @@ import javax.inject.Singleton
 
 @Singleton
 class FavouritesRepositoryImpl @Inject constructor() : FavouritesRepository {
-    private val _favouriteIds = MutableStateFlow<Set<Int>>(emptySet())
-    override val favouriteIds: StateFlow<Set<Int>> = _favouriteIds.asStateFlow()
+    private val _favouriteIds = MutableStateFlow<Set<String>>(emptySet())
+    override val favouriteIds: StateFlow<Set<String>> = _favouriteIds.asStateFlow()
 
-    override fun toggleFavourite(id: Int) {
+    override fun toggleFavourite(id: String) {
         _favouriteIds.update { ids ->
             if (id in ids) ids - id else ids + id
         }

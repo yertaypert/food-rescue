@@ -1,6 +1,9 @@
 package com.yertaypert.foodrescue.di
 
 import android.content.Context
+import com.google.firebase.FirebaseApp
+import com.google.firebase.FirebaseOptions
+import com.yertaypert.foodrescue.BuildConfig
 import com.google.firebase.analytics.FirebaseAnalytics
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -32,11 +35,27 @@ abstract class FirebaseModule {
     companion object {
         @Provides
         @Singleton
-        fun provideFirebaseAuth(): FirebaseAuth = FirebaseAuth.getInstance()
+        fun provideFirebaseApp(@ApplicationContext context: Context): FirebaseApp {
+            if (!BuildConfig.USE_FIREBASE_EMULATOR) return FirebaseApp.getInstance()
+            val localOptions = FirebaseOptions.Builder()
+                .setProjectId("demo-foodrescue")
+                .setApplicationId("1:1234567890:android:1234567890")
+                .setApiKey("fake-api-key")
+                .build()
+            return FirebaseApp.initializeApp(context, localOptions, "foodrescue-emulator")
+        }
 
         @Provides
         @Singleton
-        fun provideFirestore(): FirebaseFirestore = FirebaseFirestore.getInstance()
+        fun provideFirebaseAuth(app: FirebaseApp): FirebaseAuth = FirebaseAuth.getInstance(app).apply {
+            if (BuildConfig.USE_FIREBASE_EMULATOR) useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, 9099)
+        }
+
+        @Provides
+        @Singleton
+        fun provideFirestore(app: FirebaseApp): FirebaseFirestore = FirebaseFirestore.getInstance(app).apply {
+            if (BuildConfig.USE_FIREBASE_EMULATOR) useEmulator(BuildConfig.FIREBASE_EMULATOR_HOST, 8080)
+        }
 
         @Provides
         @Singleton

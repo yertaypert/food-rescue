@@ -1,21 +1,65 @@
 package com.yertaypert.foodrescue.presentation
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.domain.model.AccountType
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
+import com.yertaypert.foodrescue.domain.repository.ListingRepository
+import com.yertaypert.foodrescue.domain.repository.UserProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
-/**
- * Small accessor for the persisted Firebase session.
- *
- * This deliberately queries the repository on demand instead of caching the value:
- * on a cold start Firebase may still be restoring the persisted session, so a value
- * captured once during composition can be stale.
- */
+enum class AccountAccess {
+    Loading, Guest, Regular, Business, MissingProfile, Error
+}
+
+data class SessionState(
+    val uid: String? = null,
+    val access: AccountAccess = AccountAccess.Loading
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class SessionViewModel @Inject constructor(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    profiles: UserProfileRepository,
+    listings: ListingRepository
 ) : ViewModel() {
+    private val retry = MutableStateFlow(0)
+
+    val state = authRepository.observeUserId().flatMapLatest { uid ->
+        if (uid == null) {
+            flowOf(SessionState(access = AccountAccess.Guest))
+        } else {
+            retry.flatMapLatest {
+                combine(profiles.observeAccountType(uid), listings.observePublishingApproval(uid)) { role, approved ->
+                    val access = when {
+                        approved || role == AccountType.BUSINESS -> AccountAccess.Business
+                        role == AccountType.USER -> AccountAccess.Regular
+                        else -> AccountAccess.MissingProfile
+                    }
+                    SessionState(uid, access)
+                }.onStart { emit(SessionState(uid)) }
+                    .catch { error ->
+                        Log.w("SessionViewModel", "Could not load account access", error)
+                        emit(SessionState(uid, AccountAccess.Error))
+                    }
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, SessionState())
 
     fun isSignedIn(): Boolean = authRepository.currentUserId != null
+
+    fun retryAccountAccess() = retry.update { it + 1 }
 }

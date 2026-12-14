@@ -1,5 +1,7 @@
 package com.yertaypert.foodrescue.domain.repository
 
+import kotlinx.coroutines.flow.Flow
+
 sealed interface AuthResult {
     data object Success : AuthResult
     data class Error(val error: AuthError) : AuthResult
@@ -21,6 +23,8 @@ enum class AuthError {
 interface AuthRepository {
     val currentUserId: String?
     val currentUserEmail: String?
+
+    fun observeUserId(): Flow<String?>
 
     suspend fun signUp(email: String, password: String, displayName: String): AuthResult
 

@@ -10,7 +10,7 @@ fun RecipeDto.toListing(): Listing {
     val totalMinutes = prep + cook
 
     return Listing(
-        id = id,
+        id = id.toString(),
         title = name.orEmpty().ifBlank { "Untitled recipe" },
         giverName = if (cuisineName.isBlank()) "DummyJSON Kitchen" else "$cuisineName Kitchen",
         distanceKm = ((id % 15 + 1) + 3) / 10.0,

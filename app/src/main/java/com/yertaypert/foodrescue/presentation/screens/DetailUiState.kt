@@ -13,6 +13,7 @@ sealed interface DetailUiState {
         val isAuthDialogVisible: Boolean = false,
         val isClaimed: Boolean = false,
         val isClaiming: Boolean = false,
+        val canReserve: Boolean = true,
         val claimError: String? = null
     ) : DetailUiState
 

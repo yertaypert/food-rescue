@@ -46,10 +46,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.data.local.SampleData
 import com.yertaypert.foodrescue.domain.model.Listing
+import com.yertaypert.foodrescue.presentation.AccountAccess
 import com.yertaypert.foodrescue.presentation.components.AuthChoiceDialog
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.components.InfoTile
@@ -75,10 +78,15 @@ fun DetailScreen(
     modifier: Modifier = Modifier,
     onRegisterUser: () -> Unit = {},
     onRegisterGiver: () -> Unit = {},
-    onLogin: () -> Unit = {}
+    onLogin: () -> Unit = {},
+    onActivity: () -> Unit = {},
+    onRetryAccess: () -> Unit = {},
+    access: AccountAccess = AccountAccess.Guest
 ) {
     val success = uiState as? DetailUiState.Success
     val listing = success?.listing
+    val canStartReservation = access == AccountAccess.Regular || access == AccountAccess.Guest
+    val canRetryAccess = access == AccountAccess.Error || access == AccountAccess.MissingProfile
     val heroColor = listing?.category?.containerColor() ?: MaterialTheme.colorScheme.surface
 
     Scaffold(
@@ -113,7 +121,7 @@ fun DetailScreen(
             )
         },
         bottomBar = {
-            if (listing != null) {
+            if (listing != null && (access != AccountAccess.Business || success.isClaimed)) {
                 Surface(color = MaterialTheme.colorScheme.surface) {
                     Column(modifier = Modifier.navigationBarsPadding()) {
                         HorizontalDivider()
@@ -129,16 +137,33 @@ fun DetailScreen(
                                 color = MaterialTheme.colorScheme.error
                             )
                         }
+                        if (canRetryAccess && !success.isClaimed) {
+                            Text(
+                                text = if (access == AccountAccess.MissingProfile) "Your account profile is missing. Contact the project administrator if retrying doesn’t help."
+                                    else "Could not check your account.",
+                                modifier = Modifier.padding(start = Spacing.md, end = Spacing.md, top = Spacing.sm),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                         Button(
-                            onClick = onClaimClick,
-                            enabled = success?.isClaimed != true && success?.isClaiming != true,
+                            onClick = when {
+                                success.isClaimed -> onActivity
+                                canRetryAccess -> onRetryAccess
+                                else -> onClaimClick
+                            },
+                            enabled = success.isClaimed || canRetryAccess ||
+                                (canStartReservation && success.canReserve && !success.isClaiming),
                             modifier = Modifier.fillMaxWidth().padding(Spacing.md)
                         ) {
                             Text(
                                 when {
-                                    success?.isClaimed == true -> "Claimed"
-                                    success?.isClaiming == true -> "Claiming…"
-                                    else -> "Claim this listing"
+                                    success.isClaimed && access == AccountAccess.Business -> "View existing pickup"
+                                    success.isClaimed -> "View pickup in Activity"
+                                    canRetryAccess -> "Retry account check"
+                                    access == AccountAccess.Loading -> "Checking account…"
+                                    success.isClaiming -> "Reserving…"
+                                    !success.canReserve -> "Unavailable"
+                                    else -> "Reserve free pickup"
                                 }
                             )
                         }
@@ -250,8 +275,8 @@ fun DetailScreen(
                         )
                         InfoTile(
                             icon = Icons.Outlined.LocationOn,
-                            title = "${listing.formattedDistance} away",
-                            subtitle = listing.area,
+                            title = listing.area,
+                            subtitle = "Pickup area",
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -269,7 +294,7 @@ fun DetailScreen(
                         )
                     }
 
-                    OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    if (access != AccountAccess.Business || state.isClaimed) OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.padding(Spacing.md),
                             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -286,9 +311,10 @@ fun DetailScreen(
                             )
                             Text(
                                 text = if (state.isClaimed) {
-                                    "You claimed this listing. The giver will share pickup details."
+                                    if (access == AccountAccess.Business) "See the address and window in Existing pickups."
+                                    else "See the exact address and pickup window in Activity."
                                 } else {
-                                    "Exact pickup address is revealed after you claim this listing."
+                                    "Reserve this listing to see the exact pickup address."
                                 },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -301,7 +327,7 @@ fun DetailScreen(
         }
     }
 
-    if (success?.isAuthDialogVisible == true) {
+    if (success?.isAuthDialogVisible == true && access == AccountAccess.Guest) {
         AuthChoiceDialog(
             onDismiss = onDismissAuthDialog,
             onRegisterUser = { onDismissAuthDialog(); onRegisterUser() },
@@ -313,24 +339,33 @@ fun DetailScreen(
 
 @Composable
 fun DetailRoute(
+    access: AccountAccess,
+    onRetryAccess: () -> Unit,
     onBack: () -> Unit,
     onRegisterUser: () -> Unit,
     onRegisterGiver: () -> Unit,
     onLogin: () -> Unit,
+    onActivity: () -> Unit,
     viewModel: DetailViewModel = hiltViewModel()
 ) {
     TrackScreenView("listing_detail")
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     DetailScreen(
         uiState = uiState,
         onBack = onBack,
         onFavouriteClick = viewModel::onFavouriteClick,
-        onClaimClick = viewModel::onClaimClick,
+        onClaimClick = {
+            if (access == AccountAccess.Guest || access == AccountAccess.Regular) viewModel.onClaimClick()
+        },
         onDismissAuthDialog = viewModel::onAuthDialogDismiss,
         onRetry = viewModel::onRetry,
         onRegisterUser = onRegisterUser,
         onRegisterGiver = onRegisterGiver,
-        onLogin = onLogin
+        onLogin = onLogin,
+        onActivity = onActivity,
+        onRetryAccess = onRetryAccess,
+        access = access
     )
 }
 
@@ -375,7 +410,7 @@ private fun DetailPreviewContent(uiState: DetailUiState) {
 @Composable
 private fun DetailScreenPreview() {
     DetailPreviewContent(
-        DetailUiState.Success(SampleData.byId(1)!!)
+        DetailUiState.Success(SampleData.listings.first())
     )
 }
 
@@ -383,7 +418,7 @@ private fun DetailScreenPreview() {
 @Composable
 private fun DetailScreenDarkPreview() {
     DetailPreviewContent(
-        DetailUiState.Success(SampleData.byId(1)!!, isFavourite = true)
+        DetailUiState.Success(SampleData.listings.first(), isFavourite = true)
     )
 }
 

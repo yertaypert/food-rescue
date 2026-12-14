@@ -72,7 +72,7 @@ fun BusinessSignUpScreen(
                 Column(modifier = Modifier.navigationBarsPadding()) {
                     HorizontalDivider()
                     AuthSubmitButton(
-                        text = "Create business account",
+                        text = if (uiState.profileSavePending) "Retry saving profile" else "Create business account",
                         isLoading = uiState.isSubmitting,
                         onClick = onSubmit,
                         modifier = Modifier

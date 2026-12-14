@@ -3,80 +3,111 @@ package com.yertaypert.foodrescue.presentation.screens
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yertaypert.foodrescue.domain.model.Claim
-import com.yertaypert.foodrescue.domain.repository.ClaimsRepository
+import com.yertaypert.foodrescue.domain.model.Reservation
+import com.yertaypert.foodrescue.domain.model.ReservationStatus
+import com.yertaypert.foodrescue.domain.repository.ListingRepository
+import com.yertaypert.foodrescue.presentation.util.pickupClock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-private const val TAG = "ClaimsViewModel"
+data class ActivityUiState(
+    val loading: Boolean = true,
+    val loadError: Boolean = false,
+    val upcoming: List<Reservation> = emptyList(),
+    val past: List<Reservation> = emptyList(),
+    val addresses: Map<String, String> = emptyMap(),
+    val addressErrors: Set<String> = emptySet(),
+    val cancellingId: String? = null,
+    val cancellationErrorId: String? = null
+)
 
-@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class ClaimsViewModel @Inject constructor(
-    private val claimsRepository: ClaimsRepository
-) : ViewModel() {
+class ClaimsViewModel @Inject constructor(private val repository: ListingRepository) : ViewModel() {
+    private val _uiState = MutableStateFlow(ActivityUiState())
+    val uiState = _uiState.asStateFlow()
+    private var observation: Job? = null
+    private val addressRequests = mutableMapOf<String, Job>()
 
-    private val retryTrigger = MutableStateFlow(0)
-
-    /**
-     * Live claims from Firestore, following the notes example:
-     * `map` to the success state, `catch` to the error state, `stateIn` to expose a StateFlow.
-     * The retry trigger re-subscribes after a failed snapshot listener.
-     */
-    val uiState: StateFlow<ClaimsUiState> = retryTrigger
-        .flatMapLatest {
-            claimsRepository.observeClaims()
-                .map<List<Claim>, ClaimsUiState> { claims ->
-                    ClaimsUiState.Success(claims)
-                }
-                .onStart { emit(ClaimsUiState.Loading) }
-                .catch { e ->
-                    Log.w(TAG, "Could not observe claims", e)
-                    emit(ClaimsUiState.Error("Could not load your claims. Please try again."))
-                }
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = ClaimsUiState.Loading
-        )
-
-    fun onRetry() {
-        retryTrigger.update { it + 1 }
+    init {
+        retry()
     }
 
-    fun onPickedUpChange(id: String, pickedUp: Boolean) {
-        viewModelScope.launch {
+    fun retry() {
+        observation?.cancel()
+        observation = viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, loadError = false) }
             try {
-                claimsRepository.setPickedUp(id, pickedUp)
+                combine(repository.observeReservations(), pickupClock()) { reservations, now ->
+                    reservations.map { it.copy(status = it.statusAt(now)) }
+                        .partition { it.status == ReservationStatus.Reserved }
+                }.collect { (upcoming, past) ->
+                    val activeIds = upcoming.mapTo(mutableSetOf()) { it.id }
+                    (addressRequests.keys - activeIds).forEach { addressRequests.remove(it)?.cancel() }
+                    _uiState.update {
+                        it.copy(
+                            loading = false,
+                            upcoming = upcoming.sortedBy(Reservation::pickupStartMillis),
+                            past = past.sortedByDescending { reservation ->
+                                if (reservation.status == ReservationStatus.Expired) reservation.pickupEndMillis
+                                else reservation.updatedAtMillis
+                            },
+                            addresses = it.addresses.filterKeys(activeIds::contains),
+                            addressErrors = it.addressErrors.intersect(activeIds)
+                        )
+                    }
+                    upcoming.forEach { reservation ->
+                        val state = _uiState.value
+                        if (reservation.id !in state.addresses && reservation.id !in state.addressErrors) {
+                            loadAddress(reservation)
+                        }
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Could not update claim $id", e)
+                Log.w("ActivityViewModel", "Could not load reservations", e)
+                _uiState.value = ActivityUiState(loading = false, loadError = true)
             }
         }
     }
 
-    fun onDelete(id: String) {
-        viewModelScope.launch {
+    fun loadAddress(reservation: Reservation) {
+        val id = reservation.id
+        if (addressRequests[id]?.isActive == true) return
+        addressRequests[id] = viewModelScope.launch {
+            _uiState.update { it.copy(addressErrors = it.addressErrors - id) }
             try {
-                claimsRepository.delete(id)
+                val address = repository.getPickupAddress(reservation.listingId)
+                _uiState.update { it.copy(addresses = it.addresses + (id to address)) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Could not delete claim $id", e)
+                Log.w("ActivityViewModel", "Could not load pickup address", e)
+                _uiState.update { it.copy(addressErrors = it.addressErrors + id) }
+            }
+        }
+    }
+
+    fun cancel(reservation: Reservation) {
+        if (_uiState.value.cancellingId != null) return
+        _uiState.update { it.copy(cancellingId = reservation.id, cancellationErrorId = null) }
+        viewModelScope.launch {
+            try {
+                repository.cancel(reservation)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("ActivityViewModel", "Could not cancel reservation", e)
+                _uiState.update { it.copy(cancellationErrorId = reservation.id) }
+            } finally {
+                _uiState.update { it.copy(cancellingId = null) }
             }
         }
     }

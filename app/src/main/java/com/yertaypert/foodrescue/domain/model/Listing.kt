@@ -4,16 +4,33 @@ import java.util.Locale
 
 
 data class Listing(
-    val id: Int,
+    val id: String,
     val title: String,
     val giverName: String,
-    val distanceKm: Double,
+    val distanceKm: Double?,
     val category: Category,
     val minutesLeft: Int,
     val description: String,
     val pickupWindow: String = "6:00 - 7:30 PM",
-    val area: String = "Baker Street area"
+    val area: String = "Baker Street area",
+    val ownerId: String = "",
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val pickupStartMillis: Long = 0,
+    val pickupEndMillis: Long = Long.MAX_VALUE,
+    val status: ListingStatus = ListingStatus.Available,
+    val activeReservationId: String? = null
 ) {
     val formattedDistance: String
-        get() = String.format(Locale.US, "%.1f km", distanceKm)
+        get() = distanceKm?.let { String.format(Locale.US, "%.1f km", it) } ?: area
+
+    val proximityLabel: String
+        get() = if (distanceKm == null) area else "≈ $formattedDistance"
+
+    fun isAvailable(now: Long) = status == ListingStatus.Available && now < pickupEndMillis
+
+    fun atTime(now: Long): Listing = if (pickupEndMillis == Long.MAX_VALUE) this else copy(
+        minutesLeft = ((pickupEndMillis - now).coerceAtLeast(0) + 59_999L)
+            .div(60_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    )
 }

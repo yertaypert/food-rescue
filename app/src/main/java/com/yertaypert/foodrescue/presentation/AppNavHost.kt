@@ -1,10 +1,28 @@
 package com.yertaypert.foodrescue.presentation
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Checklist
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.yertaypert.foodrescue.presentation.screens.BusinessSignUpRoute
@@ -12,6 +30,9 @@ import com.yertaypert.foodrescue.presentation.screens.ClaimsRoute
 import com.yertaypert.foodrescue.presentation.screens.DetailRoute
 import com.yertaypert.foodrescue.presentation.screens.FeedRoute
 import com.yertaypert.foodrescue.presentation.screens.LoginRoute
+import com.yertaypert.foodrescue.presentation.screens.MyListingsRoute
+import com.yertaypert.foodrescue.presentation.screens.MyListingsViewModel
+import com.yertaypert.foodrescue.presentation.screens.NewListingRoute
 import com.yertaypert.foodrescue.presentation.screens.ProfileRoute
 import com.yertaypert.foodrescue.presentation.screens.SignUpRoute
 import com.yertaypert.foodrescue.presentation.util.rememberNotificationPermissionRequest
@@ -24,135 +45,187 @@ object Routes {
     const val SIGNUP_GIVER = "signup_giver"
     const val PROFILE = "profile"
     const val CLAIMS = "claims"
-    fun detail(id: Int) = "detail/$id"
+    const val MY_LISTINGS = "my_listings"
+    const val NEW_LISTING = "new_listing"
+    const val EXISTING_PICKUPS = "existing_pickups"
+    fun detail(id: String) = "detail/$id"
 }
 
 @Composable
 fun AppNavHost() {
     val navController = rememberNavController()
     val sessionViewModel: SessionViewModel = hiltViewModel()
+    val session by sessionViewModel.state.collectAsStateWithLifecycle()
     val pushTokenViewModel: PushTokenViewModel = hiltViewModel()
     val requestNotificationPermission = rememberNotificationPermissionRequest()
+    val entry by navController.currentBackStackEntryAsState()
+    val route = entry?.destination?.route
+    val isBusiness = session.access == AccountAccess.Business
 
-    NavHost(navController = navController, startDestination = Routes.FEED) {
-        composable(Routes.FEED) {
-            FeedRoute(
-                onListingClick = { id -> navController.navigate(Routes.detail(id)) },
-                onProfileClick = {
-                    val destination = if (sessionViewModel.isSignedIn()) {
-                        Routes.PROFILE
-                    } else {
-                        Routes.LOGIN
-                    }
-                    navController.navigate(destination)
-                },
-                onActivityClick = {
-                    val destination = if (sessionViewModel.isSignedIn()) {
-                        Routes.CLAIMS
-                    } else {
-                        Routes.LOGIN
-                    }
-                    navController.navigate(destination) {
-                        launchSingleTop = true
-                    }
-                },
-                onNotificationsClick = {
-                    requestNotificationPermission()
-                    pushTokenViewModel.syncToken()
-                }
-            )
+    fun openTab(tab: String) {
+        if (navController.currentDestination?.route == tab) return
+        navController.navigate(tab) {
+            popUpTo(Routes.FEED)
+            launchSingleTop = true
         }
-        composable(
-            route = Routes.DETAIL,
-            arguments = listOf(navArgument("listingId") { type = NavType.IntType })
+    }
+
+    fun openActivity() {
+        if (sessionViewModel.isSignedIn()) openTab(Routes.CLAIMS)
+        else navController.navigate(Routes.LOGIN) { launchSingleTop = true }
+    }
+
+    fun onAuthenticated() {
+        pushTokenViewModel.syncToken()
+        requestNotificationPermission()
+        if (!navController.popBackStack(Routes.DETAIL, inclusive = false)) openTab(Routes.FEED)
+    }
+
+    LaunchedEffect(route, session) {
+        if (session.access == AccountAccess.Loading) return@LaunchedEffect
+        val businessRoute = route in setOf(Routes.MY_LISTINGS, Routes.NEW_LISTING, Routes.EXISTING_PICKUPS)
+        if ((businessRoute && !isBusiness) ||
+            (route == Routes.CLAIMS && (session.uid == null || isBusiness)) ||
+            (route == Routes.PROFILE && session.uid == null)
         ) {
-            DetailRoute(
-                onBack = { navController.popBackStack() },
-                onLogin = { navController.navigate(Routes.LOGIN) },
-                onRegisterUser = { navController.navigate(Routes.SIGNUP_USER) },
-                onRegisterGiver = { navController.navigate(Routes.SIGNUP_GIVER) }
-            )
+            openTab(Routes.FEED)
         }
-        composable(Routes.LOGIN) {
-            LoginRoute(
-                onBack = { navController.popBackStack() },
-                onRegisterUser = {
-                    navController.navigate(Routes.SIGNUP_USER) {
-                        launchSingleTop = true
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (route in setOf(Routes.FEED, Routes.CLAIMS, Routes.MY_LISTINGS)) {
+                NavigationBar {
+                    NavigationBarItem(
+                        selected = route == Routes.FEED,
+                        onClick = { openTab(Routes.FEED) },
+                        icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
+                        label = { Text("Feed") }
+                    )
+                    if (isBusiness) {
+                        NavigationBarItem(
+                            selected = route == Routes.MY_LISTINGS,
+                            onClick = { openTab(Routes.MY_LISTINGS) },
+                            icon = { Icon(Icons.Outlined.Storefront, contentDescription = null) },
+                            label = { Text("My Listings") }
+                        )
+                    } else {
+                        NavigationBarItem(
+                            selected = route == Routes.CLAIMS,
+                            onClick = ::openActivity,
+                            icon = { Icon(Icons.Outlined.Checklist, contentDescription = null) },
+                            label = { Text("Activity") }
+                        )
                     }
-                },
-                onRegisterGiver = {
-                    navController.navigate(Routes.SIGNUP_GIVER) {
-                        launchSingleTop = true
-                    }
-                },
-                onSignedIn = {
-                    pushTokenViewModel.syncToken()
-                    requestNotificationPermission()
-                    navController.popBackStack()
                 }
-            )
+            }
         }
-        composable(Routes.SIGNUP_USER) {
-            SignUpRoute(
-                onBack = { navController.popBackStack() },
-                onLogin = {
-                    navController.navigate(Routes.LOGIN) {
-                        popUpTo(Routes.SIGNUP_USER) { inclusive = true }
-                        launchSingleTop = true
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = Routes.FEED,
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding)
+        ) {
+            composable(Routes.FEED) {
+                FeedRoute(
+                    onListingClick = { id -> navController.navigate(Routes.detail(id)) },
+                    onProfileClick = {
+                        val destination = if (sessionViewModel.isSignedIn()) Routes.PROFILE else Routes.LOGIN
+                        navController.navigate(destination)
+                    },
+                    accountId = session.uid,
+                    onNotificationsClick = {
+                        requestNotificationPermission()
+                        pushTokenViewModel.syncToken()
                     }
-                },
-                onAccountCreated = {
-                    pushTokenViewModel.syncToken()
-                    requestNotificationPermission()
-                    when (navController.previousBackStackEntry?.destination?.route) {
-                        Routes.DETAIL -> navController.popBackStack()
-                        else -> navController.navigate(Routes.FEED) {
-                            popUpTo(Routes.LOGIN) { inclusive = true }
+                )
+            }
+            composable(
+                route = Routes.DETAIL,
+                arguments = listOf(navArgument("listingId") { type = NavType.StringType })
+            ) {
+                DetailRoute(
+                    access = session.access,
+                    onRetryAccess = sessionViewModel::retryAccountAccess,
+                    onActivity = {
+                        if (isBusiness) navController.navigate(Routes.EXISTING_PICKUPS)
+                        else openActivity()
+                    },
+                    onBack = { navController.popBackStack() },
+                    onLogin = { navController.navigate(Routes.LOGIN) },
+                    onRegisterUser = { navController.navigate(Routes.SIGNUP_USER) },
+                    onRegisterGiver = { navController.navigate(Routes.SIGNUP_GIVER) }
+                )
+            }
+            composable(Routes.LOGIN) {
+                LoginRoute(
+                    onBack = { navController.popBackStack() },
+                    onRegisterUser = { navController.navigate(Routes.SIGNUP_USER) { launchSingleTop = true } },
+                    onRegisterGiver = { navController.navigate(Routes.SIGNUP_GIVER) { launchSingleTop = true } },
+                    onSignedIn = ::onAuthenticated
+                )
+            }
+            composable(Routes.SIGNUP_USER) {
+                SignUpRoute(
+                    onBack = { navController.popBackStack() },
+                    onLogin = {
+                        navController.navigate(Routes.LOGIN) {
+                            popUpTo(Routes.SIGNUP_USER) { inclusive = true }
                             launchSingleTop = true
                         }
-                    }
-                }
-            )
-        }
-        composable(Routes.SIGNUP_GIVER) {
-            BusinessSignUpRoute(
-                onBack = { navController.popBackStack() },
-                onLogin = {
-                    navController.navigate(Routes.LOGIN) {
-                        popUpTo(Routes.SIGNUP_GIVER) { inclusive = true }
-                        launchSingleTop = true
-                    }
-                },
-                onAccountCreated = {
-                    pushTokenViewModel.syncToken()
-                    requestNotificationPermission()
-                    when (navController.previousBackStackEntry?.destination?.route) {
-                        Routes.DETAIL -> navController.popBackStack()
-                        else -> navController.navigate(Routes.FEED) {
-                            popUpTo(Routes.LOGIN) { inclusive = true }
+                    },
+                    onAccountCreated = ::onAuthenticated
+                )
+            }
+            composable(Routes.SIGNUP_GIVER) {
+                BusinessSignUpRoute(
+                    onBack = { navController.popBackStack() },
+                    onLogin = {
+                        navController.navigate(Routes.LOGIN) {
+                            popUpTo(Routes.SIGNUP_GIVER) { inclusive = true }
                             launchSingleTop = true
                         }
-                    }
+                    },
+                    onAccountCreated = ::onAuthenticated
+                )
+            }
+            composable(Routes.PROFILE) {
+                if (session.uid != null) ProfileRoute(
+                    onBack = { navController.popBackStack() },
+                    onSignedOut = { openTab(Routes.FEED) }
+                )
+            }
+            composable(Routes.MY_LISTINGS) { listingsEntry ->
+                if (isBusiness) {
+                    val viewModel: MyListingsViewModel = hiltViewModel(listingsEntry)
+                    MyListingsRoute(
+                        onNewListing = {
+                            viewModel.resetEditor()
+                            navController.navigate(Routes.NEW_LISTING)
+                        },
+                        onExistingPickups = { navController.navigate(Routes.EXISTING_PICKUPS) },
+                        viewModel = viewModel
+                    )
                 }
-            )
-        }
-        composable(Routes.PROFILE) {
-            ProfileRoute(
-                onBack = { navController.popBackStack() },
-                onSignedOut = {
-                    // Return to the feed as a guest; it is always browsable.
-                    if (!navController.popBackStack()) {
-                        navController.navigate(Routes.FEED) {
-                            popUpTo(Routes.PROFILE) { inclusive = true }
-                            launchSingleTop = true
-                        }
-                    }
+            }
+            composable(Routes.NEW_LISTING) { editorEntry ->
+                if (isBusiness) {
+                    val listingsEntry = remember(editorEntry) { navController.getBackStackEntry(Routes.MY_LISTINGS) }
+                    NewListingRoute(onBack = { navController.popBackStack() }, viewModel = hiltViewModel(listingsEntry))
                 }
-            )
-        }
-        composable(Routes.CLAIMS) {
-            ClaimsRoute(onBack = { navController.popBackStack() })
+            }
+            composable(Routes.CLAIMS) {
+                if (session.uid != null && session.access != AccountAccess.Loading && !isBusiness) {
+                    ClaimsRoute(onBrowse = { openTab(Routes.FEED) })
+                }
+            }
+            composable(Routes.EXISTING_PICKUPS) {
+                if (isBusiness) ClaimsRoute(
+                    onBrowse = { openTab(Routes.FEED) },
+                    onBack = { navController.popBackStack() }
+                )
+            }
         }
     }
 }
