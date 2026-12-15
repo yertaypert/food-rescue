@@ -9,6 +9,8 @@ plugins {
 val useFirebaseEmulator = providers.gradleProperty("foodRescueFirebaseEmulator")
     .map(String::toBoolean).orElse(false)
 val firebaseEmulatorHost = providers.gradleProperty("foodRescueFirebaseEmulatorHost").orElse("10.0.2.2")
+val geoapifyKey = providers.gradleProperty("foodRescueGeoapifyKey")
+    .orElse(providers.environmentVariable("FOOD_RESCUE_GEOAPIFY_KEY")).orElse("")
 
 android {
     namespace = "com.yertaypert.foodrescue"
@@ -25,6 +27,9 @@ android {
 
         buildConfigField("boolean", "USE_FIREBASE_EMULATOR", "false")
         buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"10.0.2.2\"")
+        val mapKey = geoapifyKey.get().trim()
+        require(mapKey.all { it.isLetterOrDigit() || it == '-' || it == '_' })
+        buildConfigField("String", "GEOAPIFY_KEY", "\"$mapKey\"")
         manifestPlaceholders["foodRescueCleartext"] = "false"
         manifestPlaceholders["foodRescueFirebaseAutoInit"] = "true"
 
@@ -81,6 +86,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
     implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("org.maplibre.gl:android-sdk-opengl:12.0.1")
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     implementation(libs.androidx.hilt.navigation.compose)

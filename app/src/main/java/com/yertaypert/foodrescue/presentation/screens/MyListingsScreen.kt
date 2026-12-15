@@ -29,6 +29,11 @@ import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingStatus
 import com.yertaypert.foodrescue.presentation.components.CategorySelector
+import com.yertaypert.foodrescue.presentation.components.AddressPicker
+import com.yertaypert.foodrescue.presentation.components.SavedAddressRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.key
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
@@ -36,22 +41,33 @@ import java.time.LocalDateTime
 
 @Composable
 fun MyListingsRoute(
+    userId: String,
     onNewListing: () -> Unit,
     onExistingPickups: () -> Unit,
     viewModel: MyListingsViewModel = hiltViewModel()
 ) {
     TrackScreenView("my_listings")
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showAddresses by rememberSaveable { mutableStateOf(false) }
     MyListingsScreen(
         state, viewModel::retry, onNewListing, onExistingPickups,
-        viewModel::withdraw, viewModel::confirm
+        viewModel::withdraw, viewModel::confirm, onAddresses = { showAddresses = true }
     )
+    if (showAddresses && state.approved) BusinessAddressBook(userId, state, viewModel,
+        onDismiss = { showAddresses = false })
 }
 
 @Composable
-fun NewListingRoute(onBack: () -> Unit, viewModel: MyListingsViewModel) {
+fun NewListingRoute(userId: String, onBack: () -> Unit, viewModel: MyListingsViewModel) {
     TrackScreenView("new_listing")
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var showAddresses by rememberSaveable { mutableStateOf(false) }
+    var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    val selected = if (selectedId == null) state.addresses.singleOrNull()
+        else state.addresses.firstOrNull { it.id == selectedId }
+    LaunchedEffect(userId, state.approved) {
+        if (state.approved) viewModel.observeAddressBook(userId)
+    }
     LaunchedEffect(state.published) {
         if (state.published) {
             viewModel.resetEditor()
@@ -59,7 +75,72 @@ fun NewListingRoute(onBack: () -> Unit, viewModel: MyListingsViewModel) {
         }
     }
     PickupScaffold("New listing", onBack) { padding ->
-        ListingForm(state, viewModel::publish, Modifier.padding(padding))
+        ListingForm(state, selected?.id, selected?.title, onChooseAddress = { showAddresses = true },
+            onPublish = viewModel::publish, modifier = Modifier.padding(padding))
+    }
+    if (showAddresses && state.approved) BusinessAddressBook(userId, state, viewModel,
+        onDismiss = { showAddresses = false }, selectedId = selected?.id, onSelect = { id ->
+            selectedId = id
+            showAddresses = false
+        })
+}
+
+@Composable
+private fun BusinessAddressBook(
+    userId: String,
+    state: MyListingsUiState,
+    viewModel: MyListingsViewModel,
+    onDismiss: () -> Unit,
+    selectedId: String? = null,
+    onSelect: ((String) -> Unit)? = null
+) {
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(userId) { viewModel.observeAddressBook(userId) }
+    LaunchedEffect(state.savedAddress) {
+        val saved = state.savedAddress ?: return@LaunchedEffect
+        if (editing != null) {
+            editing = null
+            viewModel.clearAddressResult()
+            onSelect?.invoke(saved.id)
+        }
+    }
+    val addressId = editing
+    if (addressId != null) {
+        AddressPicker(state.addresses.firstOrNull { it.id == addressId }, business = true,
+            onSave = { address, label -> viewModel.savePickupLocation(addressId.ifEmpty { null }, address, label) },
+            onDismiss = { editing = null; viewModel.clearAddressResult() },
+            saving = state.addressBusy, saveError = state.addressError)
+    } else {
+        AlertDialog(onDismissRequest = onDismiss, title = { Text("Pickup addresses") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    when (state.addressBookStatus) {
+                        PickupAddressBookStatus.Loading -> CircularProgressIndicator()
+                        PickupAddressBookStatus.Unavailable -> PickupError("Could not connect to pickup addresses. Check your connection.") {
+                            viewModel.observeAddressBook(userId, retry = true)
+                        }
+                        PickupAddressBookStatus.AccessDenied -> PickupError("This account cannot access pickup addresses. If you’re an approved business, contact the project administrator.") {
+                            viewModel.observeAddressBook(userId, retry = true)
+                        }
+                        PickupAddressBookStatus.Ready -> if (state.addresses.isEmpty()) {
+                            Text("Add a location to reuse it on new listings.")
+                        }
+                    }
+                    state.addressError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    state.addresses.forEach { address ->
+                        key(address.id) {
+                            SavedAddressRow(address, onEdit = { viewModel.clearAddressResult(); editing = address.id },
+                                onRemove = { viewModel.removePickupLocation(address.id) },
+                                onSelect = onSelect?.let { { it(address.id) } },
+                                selected = selectedId == address.id, enabled = !state.addressBusy)
+                        }
+                    }
+                    if (state.addressBookStatus == PickupAddressBookStatus.Ready) {
+                        TextButton(onClick = { viewModel.clearAddressResult(); editing = "" },
+                            enabled = !state.addressBusy) { Text("Add pickup address") }
+                    }
+                }
+            }, confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } })
     }
 }
 
@@ -70,7 +151,8 @@ private fun MyListingsScreen(
     onNewListing: () -> Unit,
     onExistingPickups: () -> Unit,
     onWithdraw: (Listing) -> Unit,
-    onConfirm: (Listing) -> Unit
+    onConfirm: (Listing) -> Unit,
+    onAddresses: () -> Unit
 ) {
     var pendingActionId by rememberSaveable { mutableStateOf<String?>(null) }
     var withdrawing by rememberSaveable { mutableStateOf(false) }
@@ -86,6 +168,7 @@ private fun MyListingsScreen(
                 else -> {
                     if (state.approved) {
                         item { Button(enabled = !state.busy, onClick = onNewListing) { Text("New listing") } }
+                        item { TextButton(onClick = onAddresses) { Text("Pickup addresses") } }
                     } else {
                         item { Text("Your business needs publishing approval before you can post a listing.") }
                     }
@@ -141,12 +224,14 @@ private fun MyListingsScreen(
 @Composable
 private fun ListingForm(
     state: MyListingsUiState,
+    addressId: String?,
+    addressTitle: String?,
+    onChooseAddress: () -> Unit,
     onPublish: (String, String, Category, String, String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
-    var address by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(Category.Bakery) }
     var start by rememberSaveable { mutableStateOf(LocalDateTime.now().format(pickupInputFormat)) }
     var end by rememberSaveable { mutableStateOf(LocalDateTime.now().plusHours(1).format(pickupInputFormat)) }
@@ -165,9 +250,13 @@ private fun ListingForm(
                 CategorySelector("Category", Category.entries.map { it.label }, category.label, onSelect = { label ->
                     if (enabled) category = Category.entries.first { it.label == label }
                 })
-                OutlinedTextField(address, { address = it }, Modifier.fillMaxWidth(), enabled = enabled,
-                    label = { Text("Almaty street and building number") },
-                    supportingText = { Text("The exact address is shared with the person who reserves the listing.") })
+                Column {
+                    Text("Pickup address", style = MaterialTheme.typography.titleSmall)
+                    addressTitle?.let { Text(it) }
+                    TextButton(onClick = onChooseAddress, enabled = enabled) {
+                        Text(if (addressId == null) "Choose pickup address" else "Change pickup address")
+                    }
+                }
                 OutlinedTextField(start, { start = it }, Modifier.fillMaxWidth(), enabled = enabled,
                     label = { Text("Pickup starts") }, singleLine = true)
                 OutlinedTextField(end, { end = it }, Modifier.fillMaxWidth(), enabled = enabled,
@@ -175,7 +264,9 @@ private fun ListingForm(
                     supportingText = { Text("Local time, YYYY-MM-DD HH:MM") })
                 state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!state.approved) Text("This account is no longer approved to publish.")
-                Button(enabled = enabled, onClick = { onPublish(title, description, category, address, start, end) }) {
+                Button(enabled = enabled && addressId != null, onClick = {
+                    addressId?.let { onPublish(title, description, category, it, start, end) }
+                }) {
                     Text(if (state.busy) "Publishing…" else "Publish free listing")
                 }
             }
@@ -196,7 +287,7 @@ private fun MyListingsPreview() {
     FoodRescueTheme {
         MyListingsScreen(
             MyListingsUiState(loading = false, approved = true),
-            {}, {}, {}, {}, {}
+            {}, {}, {}, {}, {}, {}
         )
     }
 }

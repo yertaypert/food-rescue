@@ -22,7 +22,13 @@ service cloud.firestore {
     }
 
     function validAddress(data) {
-      return data.keys().hasOnly(['address']) && validText(data.address, 300);
+      return data.keys().hasOnly(['address', 'latitude', 'longitude']) && validText(data.address, 300)
+        && (!data.keys().hasAny(['latitude', 'longitude']) || validPin(data));
+    }
+
+    function validPin(data) {
+      return data.latitude is number && data.latitude >= -90 && data.latitude <= 90
+        && data.longitude is number && data.longitude >= -180 && data.longitude <= 180;
     }
 
     function validNewListing(id, data) {
@@ -111,6 +117,20 @@ service cloud.firestore {
 
     match /pilotBusinesses/{userId} {
       allow get: if signedIn() && request.auth.uid == userId;
+    }
+
+    match /businessAddressBooks/{userId}/addresses/{id} {
+      function ownsAddressBook() {
+        return signedIn() && request.auth.uid == userId
+          && exists(/databases/$(database)/documents/pilotBusinesses/$(userId));
+      }
+
+      allow read, delete: if ownsAddressBook();
+      allow create, update: if ownsAddressBook()
+        && request.resource.data.keys().hasOnly(['address', 'label', 'latitude', 'longitude'])
+        && validText(request.resource.data.address, 300)
+        && request.resource.data.label is string && request.resource.data.label.size() <= 60
+        && validPin(request.resource.data);
     }
 
     match /listings/{id} {

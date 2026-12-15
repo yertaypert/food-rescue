@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yertaypert.foodrescue.domain.model.Reservation
+import com.yertaypert.foodrescue.domain.model.PickupAddress
 import com.yertaypert.foodrescue.domain.model.ReservationStatus
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.presentation.util.pickupClock
@@ -22,7 +23,7 @@ data class ActivityUiState(
     val loadError: Boolean = false,
     val upcoming: List<Reservation> = emptyList(),
     val past: List<Reservation> = emptyList(),
-    val addresses: Map<String, String> = emptyMap(),
+    val addresses: Map<String, PickupAddress> = emptyMap(),
     val addressErrors: Set<String> = emptySet(),
     val cancellingId: String? = null,
     val cancellationErrorId: String? = null

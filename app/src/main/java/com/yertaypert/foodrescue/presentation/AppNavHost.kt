@@ -64,6 +64,7 @@ fun AppNavHost() {
 
     fun openTab(tab: String) {
         if (navController.currentDestination?.route == tab) return
+        if (tab == Routes.FEED && navController.popBackStack(Routes.FEED, inclusive = false)) return
         navController.navigate(tab) {
             popUpTo(Routes.FEED)
             launchSingleTop = true
@@ -197,9 +198,10 @@ fun AppNavHost() {
                 )
             }
             composable(Routes.MY_LISTINGS) { listingsEntry ->
-                if (isBusiness) {
-                    val viewModel: MyListingsViewModel = hiltViewModel(listingsEntry)
+                if (isBusiness && session.uid != null) {
+                    val viewModel: MyListingsViewModel = hiltViewModel(listingsEntry, key = session.uid)
                     MyListingsRoute(
+                        userId = requireNotNull(session.uid),
                         onNewListing = {
                             viewModel.resetEditor()
                             navController.navigate(Routes.NEW_LISTING)
@@ -210,9 +212,10 @@ fun AppNavHost() {
                 }
             }
             composable(Routes.NEW_LISTING) { editorEntry ->
-                if (isBusiness) {
+                if (isBusiness && session.uid != null) {
                     val listingsEntry = remember(editorEntry) { navController.getBackStackEntry(Routes.MY_LISTINGS) }
-                    NewListingRoute(onBack = { navController.popBackStack() }, viewModel = hiltViewModel(listingsEntry))
+                    NewListingRoute(userId = requireNotNull(session.uid), onBack = { navController.popBackStack() },
+                        viewModel = hiltViewModel(listingsEntry, key = session.uid))
                 }
             }
             composable(Routes.CLAIMS) {

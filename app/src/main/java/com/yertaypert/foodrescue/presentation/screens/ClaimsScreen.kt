@@ -1,5 +1,8 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,10 +31,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.model.Reservation
+import com.yertaypert.foodrescue.domain.model.PickupAddress
 import com.yertaypert.foodrescue.domain.model.ReservationStatus
 import com.yertaypert.foodrescue.domain.model.pickupWindowLabel
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
@@ -89,7 +94,7 @@ fun ActivityScreen(
                                 Text(pickupWindowLabel(reservation.pickupStartMillis, reservation.pickupEndMillis))
                                 val address = state.addresses[reservation.id]
                                 when {
-                                    address != null -> Text(address)
+                                    address != null -> Text(address.address)
                                     reservation.id in state.addressErrors ->
                                         PickupError("Could not load the address.") { onRetryAddress(reservation) }
                                     else -> Text("Loading pickup address…")
@@ -127,7 +132,7 @@ fun ActivityScreen(
                     } else {
                         Text(selected.giverName)
                         Text(pickupWindowLabel(selected.pickupStartMillis, selected.pickupEndMillis))
-                        state.addresses[selected.id]?.let { Text(it) }
+                        state.addresses[selected.id]?.let { PickupAddressDetails(it) }
                     }
                     if (state.cancellationErrorId == selected.id) {
                         Text("Could not cancel. Try again.", color = MaterialTheme.colorScheme.error)
@@ -149,6 +154,24 @@ fun ActivityScreen(
             }
         )
     }
+}
+
+@Composable
+private fun PickupAddressDetails(address: PickupAddress) {
+    Text(address.address)
+    val pin = address.pin ?: return
+    val context = LocalContext.current
+    var showCoordinates by rememberSaveable(address.address) { mutableStateOf(false) }
+    val coordinates = "${pin.latitude},${pin.longitude}"
+    TextButton(onClick = {
+        val uri = Uri.parse("geo:$coordinates?q=$coordinates")
+        try {
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: ActivityNotFoundException) {
+            showCoordinates = true
+        }
+    }) { Text("Open pickup pin in Maps") }
+    if (showCoordinates) Text(coordinates)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -194,7 +217,7 @@ private fun ActivityPreview() {
         ReservationStatus.Reserved, now)
     FoodRescueTheme {
         ActivityScreen(
-            ActivityUiState(loading = false, upcoming = listOf(reservation), addresses = mapOf("1" to "82 Abay Avenue")),
+            ActivityUiState(loading = false, upcoming = listOf(reservation), addresses = mapOf("1" to PickupAddress("82 Abay Avenue"))),
             onBrowse = {}, onRetry = {}, onRetryAddress = {}, onCancel = {}
         )
     }

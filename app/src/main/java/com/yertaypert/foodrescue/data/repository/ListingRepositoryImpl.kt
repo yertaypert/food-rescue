@@ -5,21 +5,30 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.MetadataChanges
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.snapshots
-import com.yertaypert.foodrescue.domain.location.AlmatyAddressLookup
 import com.yertaypert.foodrescue.domain.location.PILOT_CITY
+import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingDraft
 import com.yertaypert.foodrescue.domain.model.ListingStatus
+import com.yertaypert.foodrescue.domain.model.LocationData
+import com.yertaypert.foodrescue.domain.model.PickupAddress
 import com.yertaypert.foodrescue.domain.model.Reservation
 import com.yertaypert.foodrescue.domain.model.ReservationStatus
 import com.yertaypert.foodrescue.domain.model.pickupWindowLabel
 import com.yertaypert.foodrescue.domain.repository.InvalidPickupAddressException
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
+import com.yertaypert.foodrescue.domain.repository.PickupAddressBookAccessDeniedException
+import com.yertaypert.foodrescue.domain.repository.PickupAddressBookSnapshot
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
@@ -31,8 +40,7 @@ import kotlin.math.roundToInt
 @Singleton
 class ListingRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
-    private val auth: FirebaseAuth,
-    private val addressLookup: AlmatyAddressLookup
+    private val auth: FirebaseAuth
 ) : ListingRepository {
     private val listings = firestore.collection("listings")
     private val pickups = firestore.collection("pickupAddresses")
@@ -56,13 +64,52 @@ class ListingRepositoryImpl @Inject constructor(
         approvals.document(uid).snapshots().map { it.exists() }
     } ?: flowOf(false)
 
+    private fun pickupLocations(uid: String) = firestore.collection("businessAddressBooks")
+        .document(uid).collection("addresses")
+
+    override fun observePickupLocations(userId: String) = callbackFlow {
+        // Firestore's snapshots() wraps listener failures in a CancellationException.
+        val listener = pickupLocations(userId).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
+            if (error != null) close(error) else if (snapshot != null) trySend(snapshot)
+        }
+        awaitClose { listener.remove() }
+    }
+        .map { snapshot ->
+            if (snapshot.metadata.isFromCache) {
+                PickupAddressBookSnapshot.Cached
+            } else {
+                val addresses = snapshot.documents.mapNotNull { document ->
+                    document.toPickupAddress()?.pin?.let { SavedAddress(document.id, it, document.getString("label").orEmpty()) }
+                }.sortedBy { it.title.lowercase() }
+                PickupAddressBookSnapshot.Current(addresses)
+            }
+        }.catch { error ->
+            when ((error as? FirebaseFirestoreException)?.code) {
+                FirebaseFirestoreException.Code.PERMISSION_DENIED,
+                FirebaseFirestoreException.Code.UNAUTHENTICATED -> throw PickupAddressBookAccessDeniedException()
+                else -> throw error
+            }
+        }
+
+    override suspend fun savePickupLocation(id: String?, location: LocationData, label: String): SavedAddress {
+        val addresses = pickupLocations(userId())
+        val document = if (id == null) addresses.document() else addresses.document(id)
+        val data = location.toAddressFields() + ("label" to label)
+        if (id == null) document.set(data).await() else document.update(data).await()
+        return SavedAddress(document.id, location, label)
+    }
+
+    override suspend fun removePickupLocation(id: String) {
+        pickupLocations(userId()).document(id).delete().await()
+    }
+
     override suspend fun publish(draft: ListingDraft) {
         val uid = userId()
         val giverName = approvals.document(uid).get(Source.SERVER).await().requiredString("businessName")
-        val location = addressLookup.search(draft.address).singleOrNull()
-            ?: throw InvalidPickupAddressException()
         val listing = listings.document()
         firestore.runTransaction { transaction ->
+            val location = transaction.get(pickupLocations(uid).document(draft.addressId)).toPickupAddress()?.pin
+                ?: throw InvalidPickupAddressException()
             transaction.set(listing, mapOf(
                 "ownerId" to uid,
                 "giverName" to giverName,
@@ -77,7 +124,7 @@ class ListingRepositoryImpl @Inject constructor(
                 "status" to ListingStatus.Available.name,
                 "activeReservationId" to ""
             ))
-            transaction.set(pickups.document(listing.id), mapOf("address" to draft.address))
+            transaction.set(pickups.document(listing.id), location.toAddressFields())
         }.await()
     }
 
@@ -149,8 +196,19 @@ class ListingRepositoryImpl @Inject constructor(
         }.await()
     }
 
-    override suspend fun getPickupAddress(listingId: String) =
-        pickups.document(listingId).get(Source.SERVER).await().requiredString("address")
+    override suspend fun getPickupAddress(listingId: String): PickupAddress =
+        checkNotNull(pickups.document(listingId).get(Source.SERVER).await().toPickupAddress())
+
+    private fun LocationData.toAddressFields() = mapOf(
+        "address" to displayName, "latitude" to latitude, "longitude" to longitude
+    )
+
+    private fun DocumentSnapshot.toPickupAddress(): PickupAddress? {
+        val address = getString("address")?.takeIf(String::isNotBlank) ?: return null
+        val latitude = getDouble("latitude")?.takeIf { it in -90.0..90.0 }
+        val longitude = getDouble("longitude")?.takeIf { it in -180.0..180.0 }
+        return PickupAddress(address, if (latitude != null && longitude != null) LocationData(latitude, longitude, address) else null)
+    }
 
     private fun userId() = checkNotNull(auth.currentUser).uid
 

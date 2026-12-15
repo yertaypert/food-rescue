@@ -13,6 +13,8 @@ fun isAlmatyCity(name: String?): Boolean = when (name?.trim()?.lowercase(Locale.
 interface AlmatyAddressLookup {
     /** Returns street-level matches with a building number, or throws when lookup is unavailable. */
     suspend fun search(streetAddress: String): List<LocationData>
+    suspend fun suggest(query: String): List<AddressMatch>
+    suspend fun reverse(latitude: Double, longitude: Double): AddressMatch?
 }
 
 class AddressLookupUnavailableException : Exception()

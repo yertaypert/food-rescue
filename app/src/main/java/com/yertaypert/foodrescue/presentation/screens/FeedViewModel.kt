@@ -4,12 +4,12 @@ import android.location.Location
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yertaypert.foodrescue.domain.location.AlmatyAddressLookup
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
 import com.yertaypert.foodrescue.domain.location.FeedLocationPreference
 import com.yertaypert.foodrescue.domain.location.FeedLocationPreferences
 import com.yertaypert.foodrescue.domain.location.LocationOutcome
 import com.yertaypert.foodrescue.domain.location.LocationProvider
+import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.LocationData
@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import java.util.UUID
 
 private const val TAG = "FeedViewModel"
 
@@ -32,7 +33,6 @@ class FeedViewModel @Inject constructor(
     private val listingRepository: ListingRepository,
     private val favouritesRepository: FavouritesRepository,
     private val locationProvider: LocationProvider,
-    private val addressLookup: AlmatyAddressLookup,
     private val locationPreferences: FeedLocationPreferences
 ) : ViewModel() {
 
@@ -42,15 +42,11 @@ class FeedViewModel @Inject constructor(
     private val _location = MutableStateFlow(FeedLocationUiState(locationPreferences.read()))
     val location: StateFlow<FeedLocationUiState> = _location.asStateFlow()
 
-    private val _addressEditor = MutableStateFlow<AddressEditorUiState?>(null)
-    val addressEditor: StateFlow<AddressEditorUiState?> = _addressEditor.asStateFlow()
-
     private var allListings: List<Listing> = emptyList()
     private var accountId: String? = null
     private var selectedCategory: Category? = null
     private var favouriteIds: Set<String> = emptySet()
     private var locationRequest: Job? = null
-    private var addressRequest: Job? = null
     private var listingSubscription: Job? = null
 
     init {
@@ -143,62 +139,29 @@ class FeedViewModel @Inject constructor(
         refreshAvailableListings()
     }
 
-    fun openAddressEditor() {
-        _addressEditor.value = AddressEditorUiState(query = _location.value.preference.addressQuery.orEmpty())
+    fun selectSavedAddress(id: String) {
+        val preference = _location.value.preference
+        if (preference.addresses.none { it.id == id }) return
+        updateLocationPreference(preference.copy(mode = FeedLocationMode.SavedAddress, selectedId = id))
     }
 
-    fun closeAddressEditor() {
-        addressRequest?.cancel()
-        _addressEditor.value = null
+    fun saveAddress(existingId: String?, location: LocationData, label: String) {
+        val preference = _location.value.preference
+        val item = SavedAddress(existingId ?: UUID.randomUUID().toString(), location, label)
+        val addresses = if (existingId == null) preference.addresses + item
+            else preference.addresses.map { if (it.id == existingId) item else it }
+        updateLocationPreference(preference.copy(addresses = addresses,
+            mode = if (existingId == null) FeedLocationMode.SavedAddress else preference.mode,
+            selectedId = if (existingId == null) item.id else preference.selectedId))
     }
 
-    fun editAddress(query: String) {
-        addressRequest?.cancel()
-        _addressEditor.value = AddressEditorUiState(query = query)
-    }
-
-    fun searchAddress() {
-        val editor = _addressEditor.value ?: return
-        if (editor.searching) return
-        val query = editor.query.trim()
-        if (query.length !in 1..300 || query.none(Char::isDigit)) {
-            _addressEditor.value = editor.copy(error = "Enter a street and building number.")
-            return
-        }
-        _addressEditor.value = editor.copy(searching = true, matches = emptyList(), error = null)
-        addressRequest = viewModelScope.launch {
-            val matches = try {
-                addressLookup.search(query)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                _addressEditor.value = editor.copy(
-                    matches = emptyList(),
-                    error = "Address search is unavailable. Try again."
-                )
-                return@launch
-            }
-            _addressEditor.value = editor.copy(
-                matches = matches,
-                error = if (matches.isEmpty()) "No matching Almaty address. Check the street and building number." else null
-            )
-        }
-    }
-
-    fun confirmAddress(address: LocationData) {
-        val editor = _addressEditor.value ?: return
-        if (address !in editor.matches) return
-        updateLocationPreference(
-            FeedLocationPreference(FeedLocationMode.SavedAddress, address, editor.query.trim())
-        )
-        closeAddressEditor()
-    }
-
-    fun removeSavedAddress() {
-        val state = _location.value
-        val mode = if (state.activeMode == FeedLocationMode.SavedAddress) FeedLocationMode.AllAlmaty
-            else state.preference.mode
-        updateLocationPreference(FeedLocationPreference(mode))
+    fun removeSavedAddress(id: String) {
+        val preference = _location.value.preference
+        val isSelected = preference.selectedId == id
+        updateLocationPreference(preference.copy(addresses = preference.addresses.filterNot { it.id == id },
+            selectedId = preference.selectedId.takeUnless { isSelected },
+            mode = if (isSelected && preference.mode == FeedLocationMode.SavedAddress) FeedLocationMode.AllAlmaty
+                else preference.mode))
     }
 
     private fun updateLocationPreference(preference: FeedLocationPreference) {

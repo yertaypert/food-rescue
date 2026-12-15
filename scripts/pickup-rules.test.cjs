@@ -49,10 +49,10 @@ function listing(overrides = {}) {
     };
 }
 
-function publish(db, id, data = listing()) {
+function publish(db, id, data = listing(), address = { address: '82 Abay Avenue' }) {
     const batch = writeBatch(db);
     batch.set(doc(db, 'listings', id), data);
-    batch.set(doc(db, 'pickupAddresses', id), { address: '82 Abay Avenue' });
+    batch.set(doc(db, 'pickupAddresses', id), address);
     return batch.commit();
 }
 
@@ -83,6 +83,35 @@ function finish(db, id, reservationId, cancelled) {
 
 const first = 'AAAAAAAAAAAAAAAAAAAA';
 const second = 'BBBBBBBBBBBBBBBBBBBB';
+
+test('business address books are private and published pickup pins are snapshots', async () => {
+    const donor = client('donor');
+    const buyer = client('buyer');
+    const guest = env.unauthenticatedContext().firestore();
+    const path = 'businessAddressBooks/donor/addresses';
+    const pin = { address: '82 Abay Avenue', latitude: 43.2412, longitude: 76.9412 };
+    const saved = { ...pin, label: 'Bakery' };
+    const addressRef = doc(donor, path, 'bakery');
+    await assertFails(setDoc(doc(buyer, path, 'bakery'), saved));
+    await assertFails(setDoc(doc(client('unapproved-donor'), 'businessAddressBooks/unapproved-donor/addresses/bakery'), saved));
+    await assertFails(setDoc(addressRef, { ...saved, latitude: 91 }));
+    await assertSucceeds(setDoc(addressRef, saved));
+    await assertSucceeds(getDocsFromServer(collection(donor, path)));
+    await assertFails(getDocFromServer(doc(guest, path, 'bakery')));
+    await assertFails(getDocsFromServer(collection(client('other-donor'), path)));
+    await assertFails(publish(donor, 'incomplete-pin', listing(), { address: pin.address, latitude: pin.latitude }));
+    await assertSucceeds(publish(donor, 'food-with-pin', listing(), pin));
+    await assertSucceeds(updateDoc(addressRef, { address: 'New location' }));
+    await assertSucceeds(deleteDoc(addressRef));
+    const publicListing = await assertSucceeds(getDocFromServer(doc(guest, 'listings/food-with-pin')));
+    assert.equal(publicListing.get('latitude'), undefined);
+    await assertFails(getDocFromServer(doc(buyer, 'pickupAddresses/food-with-pin')));
+    await assertSucceeds(reserve(buyer, 'buyer', 'food-with-pin', first));
+    const pickup = await assertSucceeds(getDocFromServer(doc(buyer, 'pickupAddresses/food-with-pin')));
+    assert.deepEqual(pickup.data(), pin);
+    await assertSucceeds(finish(buyer, 'food-with-pin', first, true));
+    await assertFails(getDocFromServer(doc(buyer, 'pickupAddresses/food-with-pin')));
+});
 
 test('publishing requires an approved owner and an atomic private address', async () => {
     const donor = client('donor');

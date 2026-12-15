@@ -3,6 +3,7 @@ package com.yertaypert.foodrescue.di
 import com.yertaypert.foodrescue.data.analytics.FirebaseAnalyticsLogger
 import com.yertaypert.foodrescue.data.location.AndroidAlmatyAddressLookup
 import com.yertaypert.foodrescue.data.location.AndroidLocationProvider
+import com.yertaypert.foodrescue.data.location.GeoapifyAddressSearch
 import com.yertaypert.foodrescue.data.location.LocalFeedLocationPreferences
 import com.yertaypert.foodrescue.data.repository.FavouritesRepositoryImpl
 import com.yertaypert.foodrescue.data.repository.FirebasePushTokenRepositoryImpl
@@ -10,6 +11,7 @@ import com.yertaypert.foodrescue.data.repository.FirestoreUserProfileRepositoryI
 import com.yertaypert.foodrescue.data.repository.ListingRepositoryImpl
 import com.yertaypert.foodrescue.domain.analytics.AnalyticsLogger
 import com.yertaypert.foodrescue.domain.location.AlmatyAddressLookup
+import com.yertaypert.foodrescue.domain.location.AddressSearch
 import com.yertaypert.foodrescue.domain.location.FeedLocationPreferences
 import com.yertaypert.foodrescue.domain.location.LocationProvider
 import com.yertaypert.foodrescue.domain.repository.FavouritesRepository
@@ -46,6 +48,9 @@ abstract class AppModule {
 
     @Binds @Singleton
     abstract fun bindAlmatyAddressLookup(impl: AndroidAlmatyAddressLookup): AlmatyAddressLookup
+
+    @Binds @Singleton
+    abstract fun bindAddressSearch(impl: GeoapifyAddressSearch): AddressSearch
 
     @Binds @Singleton
     abstract fun bindFeedLocationPreferences(impl: LocalFeedLocationPreferences): FeedLocationPreferences

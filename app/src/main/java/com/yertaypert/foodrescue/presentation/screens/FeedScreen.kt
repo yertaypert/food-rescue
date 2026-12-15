@@ -34,7 +34,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -57,7 +57,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
-import com.yertaypert.foodrescue.domain.model.LocationData
+import com.yertaypert.foodrescue.presentation.components.AddressPicker
+import com.yertaypert.foodrescue.presentation.components.SavedAddressRow
 import com.yertaypert.foodrescue.presentation.components.CategoryChip
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.components.EndingSoonCard
@@ -94,9 +95,11 @@ fun FeedScreen(
                     TextButton(onClick = onLocationClick) {
                         Icon(Icons.Outlined.LocationOn, contentDescription = null)
                         Text(
-                            text = locationTitle(location.activeMode),
-                            modifier = Modifier.padding(horizontal = Spacing.xs),
-                            style = MaterialTheme.typography.titleMedium
+                            text = locationTitle(location),
+                            modifier = Modifier.weight(1f, fill = false).padding(horizontal = Spacing.xs),
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Change feed location")
                     }
@@ -203,13 +206,13 @@ fun FeedRoute(
     TrackScreenView("feed")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val location by viewModel.location.collectAsStateWithLifecycle()
-    val addressEditor by viewModel.addressEditor.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     val locationPermission = Manifest.permission.ACCESS_COARSE_LOCATION
 
     var askedOnce by rememberSaveable { mutableStateOf(false) }
     var showLocationPicker by rememberSaveable { mutableStateOf(false) }
+    var editingAddressId by rememberSaveable { mutableStateOf<String?>(null) }
 
     fun isLocationPermissionGranted(): Boolean =
         ContextCompat.checkSelfPermission(context, locationPermission) ==
@@ -284,28 +287,30 @@ fun FeedRoute(
                 showLocationPicker = false
                 useDeviceLocation()
             },
-            onUseSaved = {
-                viewModel.selectLocationMode(FeedLocationMode.SavedAddress)
+            onUseSaved = { id ->
+                viewModel.selectSavedAddress(id)
                 showLocationPicker = false
             },
             onAllAlmaty = {
                 viewModel.selectLocationMode(FeedLocationMode.AllAlmaty)
                 showLocationPicker = false
             },
-            onEditAddress = {
+            onEditAddress = { id ->
                 showLocationPicker = false
-                viewModel.openAddressEditor()
+                editingAddressId = id
             },
             onRemove = viewModel::removeSavedAddress
         )
     }
-    addressEditor?.let { editor ->
-        AddressEditor(
-            editor = editor,
-            onEdit = viewModel::editAddress,
-            onSearch = viewModel::searchAddress,
-            onConfirm = viewModel::confirmAddress,
-            onDismiss = viewModel::closeAddressEditor
+    editingAddressId?.let { id ->
+        AddressPicker(
+            existing = location.preference.addresses.firstOrNull { it.id == id },
+            business = false,
+            onSave = { address, label ->
+                viewModel.saveAddress(id.ifEmpty { null }, address, label)
+                editingAddressId = null
+            },
+            onDismiss = { editingAddressId = null; showLocationPicker = true }
         )
     }
 }
@@ -315,10 +320,10 @@ private fun LocationPicker(
     location: FeedLocationUiState,
     onDismiss: () -> Unit,
     onUseCurrent: () -> Unit,
-    onUseSaved: () -> Unit,
+    onUseSaved: (String) -> Unit,
     onAllAlmaty: () -> Unit,
-    onEditAddress: () -> Unit,
-    onRemove: () -> Unit
+    onEditAddress: (String) -> Unit,
+    onRemove: (String) -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -326,59 +331,19 @@ private fun LocationPicker(
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 TextButton(onClick = onUseCurrent) { Text("Use current location") }
-                val savedAddress = location.preference.savedAddress
-                if (savedAddress == null) {
-                    TextButton(onClick = onEditAddress) { Text("Enter address") }
-                } else {
-                    TextButton(onClick = onUseSaved) { Text("Use saved address") }
-                    Text(savedAddress.displayName, style = MaterialTheme.typography.bodyMedium)
-                    Row {
-                        TextButton(onClick = onEditAddress) { Text("Edit address") }
-                        TextButton(onClick = onRemove) { Text("Remove address") }
+                TextButton(onClick = onAllAlmaty) { Text("All Almaty") }
+                location.preference.addresses.forEach { address ->
+                    key(address.id) {
+                        SavedAddressRow(address, onEdit = { onEditAddress(address.id) },
+                            onRemove = { onRemove(address.id) }, onSelect = { onUseSaved(address.id) },
+                            selected = location.activeMode == FeedLocationMode.SavedAddress &&
+                                location.preference.selectedId == address.id)
                     }
                 }
-                TextButton(onClick = onAllAlmaty) { Text("All Almaty") }
+                TextButton(onClick = { onEditAddress("") }) { Text("Add address") }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
-    )
-}
-
-@Composable
-private fun AddressEditor(
-    editor: AddressEditorUiState,
-    onEdit: (String) -> Unit,
-    onSearch: () -> Unit,
-    onConfirm: (LocationData) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Find an address in Almaty") },
-        text = {
-            Column(
-                Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-            ) {
-                OutlinedTextField(
-                    value = editor.query,
-                    onValueChange = { if (it.length <= 300) onEdit(it) },
-                    label = { Text("Street and building number") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (editor.searching) Text("Searching…")
-                editor.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (editor.matches.isNotEmpty()) Text("Choose an address to save on this device.")
-                editor.matches.forEach { match ->
-                    TextButton(onClick = { onConfirm(match) }) { Text(match.displayName) }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onSearch, enabled = !editor.searching) { Text("Search") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
 
@@ -389,10 +354,10 @@ private fun LoadingState() {
     }
 }
 
-private fun locationTitle(mode: FeedLocationMode): String = when (mode) {
+private fun locationTitle(location: FeedLocationUiState): String = when (location.activeMode) {
     FeedLocationMode.AllAlmaty -> "All Almaty"
     FeedLocationMode.Current -> "Current location"
-    FeedLocationMode.SavedAddress -> "Saved address"
+    FeedLocationMode.SavedAddress -> location.preference.selectedAddress?.title ?: "All Almaty"
 }
 
 @Composable

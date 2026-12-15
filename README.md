@@ -22,13 +22,13 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 
 ### Location (proximity feature)
 
-The feed opens to **All Almaty** on first launch. Use the location selector to request approximate device location or find and save an Almaty street address. The saved address stays on the device and is available to guests and signed-in users.
+The feed opens to **All Almaty** on first launch. Use the location selector to request approximate device location or save multiple Almaty addresses. Feed addresses stay on the phone and are available to guests and signed-in users.
 
-- To save an address, choose **Enter address**, type a street and building number such as `82 Abay Avenue` or `проспект Абая 82`, then tap **Search** and confirm a match. The selector lets you edit or remove it later.
-- FoodRescue appends **Almaty, Kazakhstan** and asks Android’s geocoder for up to five candidates. It shows results in Almaty with a street name, a matching building number, and usable coordinates. The phone’s provider may use the internet. FoodRescue needs no Maps API key and incurs no per-search charge. [Android Geocoder documentation](https://developer.android.com/reference/android/location/Geocoder)
+- Open the location selector and choose **Add address**. Start typing a street name to see suggestions, or choose **Set pin on map**, move the map, and tap **Use this pin**. Review the address, optionally give it a label, and tap **Save address**. The Feed header shows the selected address’s label or, if it has no label, the street address. You can edit or remove saved addresses from the selector.
+- The no-key pilot uses the public Photon service at up to one request per second per phone, with Android geocoding as a fallback and OpenFreeMap for tiles. To use Geoapify search and maps, set `foodRescueGeoapifyKey` in your user Gradle properties (`~/.gradle/gradle.properties`) or set `FOOD_RESCUE_GEOAPIFY_KEY` before building. **Enter address manually** uses Android’s exact-address lookup. [Photon usage](https://github.com/komoot/photon#readme) · [OpenFreeMap](https://openfreemap.org/) · [Geoapify pricing](https://www.geoapify.com/pricing/)
 - With a device fix or saved address, the feed sorts available Almaty listings by approximate distance from rounded pickup coordinates. **Ending soon** always uses pickup deadlines.
 - If current location is unavailable, the feed uses the saved address when available and otherwise sorts by pickup deadline. Choose **All Almaty** to use deadline order at any time.
-- Publishing requires an approved business and a single matching Almaty address. A geocoder match provides an estimated pickup location. Business approval is handled separately in Firebase. The exact pickup address is available to the donor and the active claimant.
+- Approved businesses can manage reusable **Pickup addresses** in **My Listings**. The address book follows the business account and each listing keeps a copy of its pickup details. The exact address and pin are available to the donor and the active claimant. Publish the updated `firestore.rules` to the configured Firebase project before using the new business address book on a phone.
 
 The address feature uses the existing Firestore setup.
 

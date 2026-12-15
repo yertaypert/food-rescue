@@ -43,13 +43,6 @@ data class FeedLocationUiState(
         }
 }
 
-data class AddressEditorUiState(
-    val query: String = "",
-    val searching: Boolean = false,
-    val matches: List<LocationData> = emptyList(),
-    val error: String? = null
-)
-
 internal fun availableAlmatyFeed(
     listings: List<Listing>,
     now: Long,

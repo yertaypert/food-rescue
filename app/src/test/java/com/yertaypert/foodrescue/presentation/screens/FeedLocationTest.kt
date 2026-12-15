@@ -2,6 +2,7 @@ package com.yertaypert.foodrescue.presentation.screens
 
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
 import com.yertaypert.foodrescue.domain.location.FeedLocationPreference
+import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.location.isAlmatyCity
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
@@ -14,11 +15,12 @@ import org.junit.Test
 
 class FeedLocationTest {
     private val savedAddress = LocationData(43.24, 76.94, "Saved address")
+    private val preference = FeedLocationPreference(addresses = listOf(SavedAddress("saved", savedAddress)), selectedId = "saved")
     private val deviceFix = LocationData(43.25, 76.95, "Current location")
 
     @Test
     fun allAlmatyIgnoresSavedOrigin() {
-        val state = FeedLocationUiState(FeedLocationPreference(savedAddress = savedAddress))
+        val state = FeedLocationUiState(preference)
 
         assertEquals(FeedLocationMode.AllAlmaty, state.activeMode)
         assertNull(state.activeLocation)
@@ -27,7 +29,7 @@ class FeedLocationTest {
     @Test
     fun currentLocationFallsBackToSavedAddressWhenThereIsNoFix() {
         val state = FeedLocationUiState(
-            preference = FeedLocationPreference(FeedLocationMode.Current, savedAddress),
+            preference = preference.copy(mode = FeedLocationMode.Current),
             deviceStatus = DeviceLocationStatus.NoFix
         )
 

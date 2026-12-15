@@ -14,10 +14,12 @@ data class ListingDraft(
     val title: String,
     val description: String,
     val category: Category,
-    val address: String,
+    val addressId: String,
     val pickupStartMillis: Long,
     val pickupEndMillis: Long
 )
+
+data class PickupAddress(val address: String, val pin: LocationData? = null)
 
 data class Reservation(
     val id: String,
