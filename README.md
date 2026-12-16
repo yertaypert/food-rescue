@@ -11,8 +11,8 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 ## Current functionality
 
 - Browse active Firestore listings, see what is ending soon, and filter by category.
-- Open a listing to see its description, pickup area, and pickup window.
-- Reserve a listing with a regular account. **Activity** shows the exact address for an active reservation and keeps a history of completed, cancelled, and expired pickups.
+- Open a listing to see its description, pickup window, and storefront address. Guests and signed-in users can tap **Open in Maps** to look up the public address before reserving. Older listings show the pickup area, with the exact address available in **Activity** after reservation.
+- Reserve a listing with a regular account. **Activity** shows the exact address for an active reservation, can open the saved pickup pin when available, and keeps a history of completed, cancelled, and expired pickups.
 - Post a free, single-portion listing from **My Listings** with an approved business account. Withdraw an available listing or confirm a handoff during the pickup window. The regular account then sees **Picked up** in Activity.
 - Favourite listings for the current app session.
 - Sign up, log in, reset a password, or log out through Firebase Authentication. Firestore stores account profiles.
@@ -28,7 +28,7 @@ The feed opens to **All Almaty** on first launch. Use the location selector to r
 - The no-key pilot uses the public Photon service at up to one request per second per phone, with Android geocoding as a fallback and OpenFreeMap for tiles. To use Geoapify search and maps, set `foodRescueGeoapifyKey` in your user Gradle properties (`~/.gradle/gradle.properties`) or set `FOOD_RESCUE_GEOAPIFY_KEY` before building. **Enter address manually** uses Android’s exact-address lookup. [Photon usage](https://github.com/komoot/photon#readme) · [OpenFreeMap](https://openfreemap.org/) · [Geoapify pricing](https://www.geoapify.com/pricing/)
 - With a device fix or saved address, the feed sorts available Almaty listings by approximate distance from rounded pickup coordinates. **Ending soon** always uses pickup deadlines.
 - If current location is unavailable, the feed uses the saved address when available and otherwise sorts by pickup deadline. Choose **All Almaty** to use deadline order at any time.
-- Approved businesses can manage reusable **Pickup addresses** in **My Listings**. The address book follows the business account and each listing keeps a copy of its pickup details. The exact address and pin are available to the donor and the active claimant. Publish the updated `firestore.rules` to the configured Firebase project before using the new business address book on a phone.
+- Approved businesses can manage reusable **Pickup addresses** in **My Listings**. New listings display the selected storefront’s full address publicly. The address book stays private, and only the donor and active claimant can read the saved pickup pin. Deploy the updated `firestore.rules` before releasing an app build that publishes storefront addresses.
 
 The address feature uses the existing Firestore setup.
 
@@ -108,7 +108,7 @@ Diagram: `design/MVVM architecture.png`
 
 Compose renders ViewModel state collected from `StateFlow`. ViewModels call domain repository interfaces. Hilt binds the data implementations for Firebase Auth, Firestore, and the Android location provider. ViewModels retain screen state across configuration changes such as rotation.
 
-`AppNavHost` starts on Feed and selects the bottom tabs for the current account. Firestore supplies the live feed and reservation history. Listings expose the pickup area, while the exact address lives in a separate document that the donor and active claimant can read.
+`AppNavHost` starts on Feed and selects the bottom tabs for the current account. Firestore supplies the live feed and reservation history. Public storefront listings include an address snapshot. A separate pickup document holds the full pickup details for the donor and active claimant.
 
 The normal debug build uses the Firebase project configured in `app/google-services.json`. The local `AGENTS.md` guide covers Firestore setup, business approvals, and testing the pickup flow.
 

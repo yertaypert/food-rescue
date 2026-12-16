@@ -100,17 +100,34 @@ test('business address books are private and published pickup pins are snapshots
     await assertFails(getDocFromServer(doc(guest, path, 'bakery')));
     await assertFails(getDocsFromServer(collection(client('other-donor'), path)));
     await assertFails(publish(donor, 'incomplete-pin', listing(), { address: pin.address, latitude: pin.latitude }));
-    await assertSucceeds(publish(donor, 'food-with-pin', listing(), pin));
+    await assertSucceeds(publish(donor, 'food-with-pin', listing({ publicPickupAddress: pin.address }), pin));
     await assertSucceeds(updateDoc(addressRef, { address: 'New location' }));
     await assertSucceeds(deleteDoc(addressRef));
     const publicListing = await assertSucceeds(getDocFromServer(doc(guest, 'listings/food-with-pin')));
+    assert.equal(publicListing.get('publicPickupAddress'), pin.address);
+    assert.equal(publicListing.get('label'), undefined);
     assert.equal(publicListing.get('latitude'), undefined);
+    assert.equal(publicListing.get('longitude'), undefined);
+    await assertFails(getDocFromServer(doc(guest, 'pickupAddresses/food-with-pin')));
     await assertFails(getDocFromServer(doc(buyer, 'pickupAddresses/food-with-pin')));
     await assertSucceeds(reserve(buyer, 'buyer', 'food-with-pin', first));
     const pickup = await assertSucceeds(getDocFromServer(doc(buyer, 'pickupAddresses/food-with-pin')));
     assert.deepEqual(pickup.data(), pin);
     await assertSucceeds(finish(buyer, 'food-with-pin', first, true));
     await assertFails(getDocFromServer(doc(buyer, 'pickupAddresses/food-with-pin')));
+});
+
+test('a public pickup address must match the private snapshot and cannot change', async () => {
+    const donor = client('donor');
+    for (const [id, address] of [['number', 82], ['null', null], ['blank', '  '], ['mismatched', '10 Abay Avenue']]) {
+        await assertFails(publish(donor, id, listing({ publicPickupAddress: address })));
+    }
+    const longAddress = 'A'.repeat(301);
+    await assertFails(publish(donor, 'too-long', listing({ publicPickupAddress: longAddress }), { address: longAddress }));
+    await assertSucceeds(publish(donor, 'storefront', listing({ publicPickupAddress: '82 Abay Avenue' })));
+    const storefront = doc(donor, 'listings/storefront');
+    await assertFails(updateDoc(storefront, { status: 'Withdrawn', publicPickupAddress: '10 Abay Avenue' }));
+    await assertSucceeds(updateDoc(storefront, { status: 'Withdrawn' }));
 });
 
 test('publishing requires an approved owner and an atomic private address', async () => {
@@ -130,6 +147,7 @@ test('publishing requires an approved owner and an atomic private address', asyn
     )));
     assert.equal(feed.size, 1);
     assert.equal(feed.docs[0].get('address'), undefined);
+    assert.equal(feed.docs[0].get('publicPickupAddress'), undefined);
     await assertFails(getDocFromServer(doc(guest, 'pickupAddresses/food')));
     await assertFails(getDocFromServer(doc(outsider, 'pickupAddresses/food')));
     await assertSucceeds(getDocFromServer(doc(donor, 'pickupAddresses/food')));

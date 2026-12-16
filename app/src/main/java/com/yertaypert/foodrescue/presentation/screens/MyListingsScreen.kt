@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingStatus
@@ -82,7 +83,7 @@ fun NewListingRoute(userId: String, onBack: () -> Unit, viewModel: MyListingsVie
         }
     }
     PickupScaffold("New listing", onBack) { padding ->
-        ListingForm(state, selected?.id, selected?.title, onChooseAddress = { showAddresses = true },
+        ListingForm(state, selected, onChooseAddress = { showAddresses = true },
             onPublish = viewModel::publish, onPickupChange = viewModel::clearExpiredPickupError,
             modifier = Modifier.padding(padding))
     }
@@ -242,8 +243,7 @@ private fun MyListingsScreen(
 @Composable
 private fun ListingForm(
     state: MyListingsUiState,
-    addressId: String?,
-    addressTitle: String?,
+    address: SavedAddress?,
     onChooseAddress: () -> Unit,
     onPublish: (String, String, Category, String, LocalDateTime?, LocalDateTime) -> PickupPublishResult,
     onPickupChange: () -> Unit,
@@ -272,9 +272,14 @@ private fun ListingForm(
                 })
                 Column {
                     Text("Pickup address", style = MaterialTheme.typography.titleSmall)
-                    addressTitle?.let { Text(it) }
+                    address?.let { Text(it.location.displayName) }
+                    Text(
+                        "Choose a customer-facing storefront. Anyone can see its address on the listing.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                     TextButton(onClick = onChooseAddress, enabled = enabled) {
-                        Text(if (addressId == null) "Choose pickup address" else "Change pickup address")
+                        Text(if (address == null) "Choose pickup address" else "Change pickup address")
                     }
                 }
                 PickupWindowEditor(
@@ -286,10 +291,10 @@ private fun ListingForm(
                 )
                 state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!state.approved) Text("This account is no longer approved to publish.")
-                Button(enabled = enabled && addressId != null && pickup != null, onClick = {
+                Button(enabled = enabled && address != null && pickup != null, onClick = {
                     val window = pickup
-                    if (addressId != null && window != null) {
-                        val result = onPublish(title, description, category, addressId, window.start, window.end)
+                    if (address != null && window != null) {
+                        val result = onPublish(title, description, category, address.id, window.start, window.end)
                         if (result == PickupPublishResult.DeadlineExpired) pickup = null
                     }
                 }) {

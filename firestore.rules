@@ -33,9 +33,11 @@ service cloud.firestore {
 
     function validNewListing(id, data) {
       let approval = /databases/$(database)/documents/pilotBusinesses/$(request.auth.uid);
+      let pickup = getAfter(addressPath(id)).data;
       return data.keys().hasOnly([
           'ownerId', 'giverName', 'title', 'description', 'category', 'area',
-          'latitudeCell', 'longitudeCell', 'pickupStart', 'pickupEnd', 'status', 'activeReservationId'
+          'latitudeCell', 'longitudeCell', 'pickupStart', 'pickupEnd', 'status', 'activeReservationId',
+          'publicPickupAddress'
         ])
         && data.ownerId == request.auth.uid
         && exists(approval)
@@ -50,7 +52,9 @@ service cloud.firestore {
         && data.pickupStart is timestamp && data.pickupEnd is timestamp
         && data.pickupStart < data.pickupEnd && request.time < data.pickupEnd
         && data.status == 'Available' && data.activeReservationId == ''
-        && !exists(addressPath(id)) && validAddress(getAfter(addressPath(id)).data);
+        && !exists(addressPath(id)) && validAddress(pickup)
+        && (!('publicPickupAddress' in data) || (validText(data.publicPickupAddress, 300)
+          && data.publicPickupAddress == pickup.address));
     }
 
     function canReserve() {

@@ -1,8 +1,12 @@
 package com.yertaypert.foodrescue.presentation.screens
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +40,7 @@ import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -80,6 +85,7 @@ fun DetailScreen(
     onClaimClick: () -> Unit,
     onDismissAuthDialog: () -> Unit,
     onRetry: () -> Unit,
+    onOpenInMaps: (String) -> Unit,
     modifier: Modifier = Modifier,
     onRegisterUser: () -> Unit = {},
     onRegisterGiver: () -> Unit = {},
@@ -277,13 +283,25 @@ fun DetailScreen(
                         subtitle = "Pickup window",
                         modifier = Modifier.fillMaxWidth()
                     )
-                    InfoTile(
-                        icon = Icons.Outlined.LocationOn,
-                        title = if (listing.distanceKm == null) listing.area
-                            else "${listing.area} · ${listing.proximityLabel}",
-                        subtitle = "Pickup area",
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    val publicPickupAddress = listing.publicPickupAddress?.takeIf { it.isNotBlank() }
+                    val distance = listing.proximityLabel.takeIf { listing.distanceKm != null }
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        InfoTile(
+                            icon = Icons.Outlined.LocationOn,
+                            title = publicPickupAddress ?: listOfNotNull(listing.area, distance).joinToString(" · "),
+                            subtitle = if (publicPickupAddress == null) "Pickup area"
+                                else listOfNotNull("Pickup address", distance).joinToString(" · "),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (publicPickupAddress != null) {
+                            TextButton(onClick = { onOpenInMaps(publicPickupAddress) }) {
+                                Text("Open in Maps")
+                            }
+                        }
+                    }
 
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text(
@@ -298,7 +316,7 @@ fun DetailScreen(
                         )
                     }
 
-                    if (access != AccountAccess.Business || state.isClaimed) OutlinedCard(modifier = Modifier.fillMaxWidth()) {
+                    if (publicPickupAddress == null && (access != AccountAccess.Business || state.isClaimed)) OutlinedCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.padding(Spacing.md),
                             horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
@@ -381,6 +399,14 @@ fun DetailRoute(
         },
         onDismissAuthDialog = viewModel::onAuthDialogDismiss,
         onRetry = viewModel::onRetry,
+        onOpenInMaps = { address ->
+            val uri = Uri.parse("geo:0,0?q=${Uri.encode(address)}")
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, "No maps app is available on this device.", Toast.LENGTH_SHORT).show()
+            }
+        },
         onRegisterUser = onRegisterUser,
         onRegisterGiver = onRegisterGiver,
         onLogin = onLogin,
@@ -422,7 +448,8 @@ private fun DetailPreviewContent(uiState: DetailUiState) {
             onFavouriteClick = {},
             onClaimClick = {},
             onDismissAuthDialog = {},
-            onRetry = {}
+            onRetry = {},
+            onOpenInMaps = {}
         )
     }
 }
@@ -431,7 +458,7 @@ private fun DetailPreviewContent(uiState: DetailUiState) {
 @Composable
 private fun DetailScreenPreview() {
     DetailPreviewContent(
-        DetailUiState.Success(SampleData.listings.first())
+        DetailUiState.Success(SampleData.listings.first().copy(publicPickupAddress = "82 Abay Avenue, Almaty"))
     )
 }
 

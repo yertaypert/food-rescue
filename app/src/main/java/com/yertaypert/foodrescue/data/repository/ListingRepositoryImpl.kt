@@ -117,6 +117,7 @@ class ListingRepositoryImpl @Inject constructor(
                 "description" to draft.description,
                 "category" to draft.category.name,
                 "area" to PILOT_CITY,
+                "publicPickupAddress" to location.displayName,
                 "latitudeCell" to (location.latitude * 100).roundToInt(),
                 "longitudeCell" to (location.longitude * 100).roundToInt(),
                 "pickupStart" to Timestamp(Date(draft.pickupStartMillis)),
@@ -234,7 +235,8 @@ class ListingRepositoryImpl @Inject constructor(
             pickupStartMillis = start,
             pickupEndMillis = end,
             status = ListingStatus.valueOf(requiredString("status")),
-            activeReservationId = getString("activeReservationId")?.takeIf(String::isNotEmpty)
+            activeReservationId = getString("activeReservationId")?.takeIf(String::isNotEmpty),
+            publicPickupAddress = getString("publicPickupAddress")
         ).atTime(System.currentTimeMillis())
     }
 
