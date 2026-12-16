@@ -14,7 +14,8 @@ sealed interface DetailUiState {
         val isClaimed: Boolean = false,
         val isClaiming: Boolean = false,
         val canReserve: Boolean = true,
-        val claimError: String? = null
+        val claimError: String? = null,
+        val pickupWindowLabel: String = listing.pickupWindow
     ) : DetailUiState
 
     data class Error(val message: String) : DetailUiState

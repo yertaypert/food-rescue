@@ -29,6 +29,7 @@ import com.yertaypert.foodrescue.presentation.screens.BusinessSignUpRoute
 import com.yertaypert.foodrescue.presentation.screens.ClaimsRoute
 import com.yertaypert.foodrescue.presentation.screens.DetailRoute
 import com.yertaypert.foodrescue.presentation.screens.FeedRoute
+import com.yertaypert.foodrescue.presentation.screens.FeedViewModel
 import com.yertaypert.foodrescue.presentation.screens.LoginRoute
 import com.yertaypert.foodrescue.presentation.screens.MyListingsRoute
 import com.yertaypert.foodrescue.presentation.screens.MyListingsViewModel
@@ -145,8 +146,11 @@ fun AppNavHost() {
             composable(
                 route = Routes.DETAIL,
                 arguments = listOf(navArgument("listingId") { type = NavType.StringType })
-            ) {
+            ) { detailEntry ->
+                val feedEntry = remember(detailEntry) { navController.getBackStackEntry(Routes.FEED) }
+                val feedViewModel: FeedViewModel = hiltViewModel(feedEntry)
                 DetailRoute(
+                    feedViewModel = feedViewModel,
                     access = session.access,
                     onRetryAccess = sessionViewModel::retryAccountAccess,
                     onActivity = {

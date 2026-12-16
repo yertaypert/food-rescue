@@ -1,6 +1,5 @@
 package com.yertaypert.foodrescue.presentation.screens
 
-import android.location.Location
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -16,6 +15,7 @@ import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.domain.repository.FavouritesRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.presentation.util.pickupClock
+import com.yertaypert.foodrescue.presentation.util.distanceFrom
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -201,16 +201,7 @@ class FeedViewModel @Inject constructor(
             now = System.currentTimeMillis(),
             selectedCategory = selectedCategory,
             favouriteIds = favouriteIds
-        ) { distanceTo(origin, it) }
-    }
-
-    private fun distanceTo(viewer: LocationData?, listing: Listing): Double? {
-        if (viewer == null) return null
-        val latitude = listing.latitude ?: return null
-        val longitude = listing.longitude ?: return null
-        val result = FloatArray(1)
-        Location.distanceBetween(viewer.latitude, viewer.longitude, latitude, longitude, result)
-        return result[0] / 1_000.0
+        ) { it.distanceFrom(origin) }
     }
 
     override fun onCleared() {

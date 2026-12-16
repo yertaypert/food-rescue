@@ -106,6 +106,7 @@ class DetailViewModel @Inject constructor(
                         val current = _uiState.value as? DetailUiState.Success ?: DetailUiState.Success(listing)
                         current.copy(
                             listing = listing.atTime(now),
+                            pickupWindowLabel = listing.detailPickupWindowLabel(now),
                             isFavourite = listingId in favourites,
                             isClaimed = mine.any {
                                 it.listingId == listingId && it.id == listing.activeReservationId &&

@@ -1,5 +1,7 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -41,10 +43,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -61,6 +65,7 @@ import com.yertaypert.foodrescue.presentation.components.contentColor
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
+import com.yertaypert.foodrescue.presentation.util.distanceFrom
 
 private fun Listing.endsInText(): String =
     if (minutesLeft < 60) "Ends in $minutesLeft min"
@@ -266,20 +271,19 @@ fun DetailScreen(
                         )
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        InfoTile(
-                            icon = Icons.Outlined.Schedule,
-                            title = listing.pickupWindow,
-                            subtitle = "Pickup window",
-                            modifier = Modifier.weight(1f)
-                        )
-                        InfoTile(
-                            icon = Icons.Outlined.LocationOn,
-                            title = listing.area,
-                            subtitle = "Pickup area",
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    InfoTile(
+                        icon = Icons.Outlined.Schedule,
+                        title = state.pickupWindowLabel,
+                        subtitle = "Pickup window",
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    InfoTile(
+                        icon = Icons.Outlined.LocationOn,
+                        title = if (listing.distanceKm == null) listing.area
+                            else "${listing.area} · ${listing.proximityLabel}",
+                        subtitle = "Pickup area",
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text(
@@ -339,6 +343,7 @@ fun DetailScreen(
 
 @Composable
 fun DetailRoute(
+    feedViewModel: FeedViewModel,
     access: AccountAccess,
     onRetryAccess: () -> Unit,
     onBack: () -> Unit,
@@ -349,8 +354,24 @@ fun DetailRoute(
     viewModel: DetailViewModel = hiltViewModel()
 ) {
     TrackScreenView("listing_detail")
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.onResume()
+        val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+        if (permission != PackageManager.PERMISSION_GRANTED) {
+            feedViewModel.onLocationPermissionDenied()
+        } else if (feedViewModel.location.value.deviceFix == null) {
+            feedViewModel.onLocationPermissionGranted()
+        }
+    }
+    val location by feedViewModel.location.collectAsStateWithLifecycle()
+    val detailState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState = when (val state = detailState) {
+        is DetailUiState.Success -> state.copy(
+            listing = state.listing.copy(distanceKm = state.listing.distanceFrom(location.activeLocation))
+        )
+        else -> state
+    }
     DetailScreen(
         uiState = uiState,
         onBack = onBack,
