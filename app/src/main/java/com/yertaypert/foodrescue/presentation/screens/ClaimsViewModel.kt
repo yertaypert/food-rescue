@@ -26,7 +26,8 @@ data class ActivityUiState(
     val addresses: Map<String, PickupAddress> = emptyMap(),
     val addressErrors: Set<String> = emptySet(),
     val cancellingId: String? = null,
-    val cancellationErrorId: String? = null
+    val cancellationErrorId: String? = null,
+    val now: Long = System.currentTimeMillis()
 )
 
 @HiltViewModel
@@ -46,14 +47,16 @@ class ClaimsViewModel @Inject constructor(private val repository: ListingReposit
             _uiState.update { it.copy(loading = true, loadError = false) }
             try {
                 combine(repository.observeReservations(), pickupClock()) { reservations, now ->
-                    reservations.map { it.copy(status = it.statusAt(now)) }
+                    val (upcoming, past) = reservations.map { it.copy(status = it.statusAt(now)) }
                         .partition { it.status == ReservationStatus.Reserved }
-                }.collect { (upcoming, past) ->
+                    Triple(upcoming, past, now)
+                }.collect { (upcoming, past, now) ->
                     val activeIds = upcoming.mapTo(mutableSetOf()) { it.id }
                     (addressRequests.keys - activeIds).forEach { addressRequests.remove(it)?.cancel() }
                     _uiState.update {
                         it.copy(
                             loading = false,
+                            now = now,
                             upcoming = upcoming.sortedBy(Reservation::pickupStartMillis),
                             past = past.sortedByDescending { reservation ->
                                 if (reservation.status == ReservationStatus.Expired) reservation.pickupEndMillis

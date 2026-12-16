@@ -30,7 +30,6 @@ data class Listing(
     fun isAvailable(now: Long) = status == ListingStatus.Available && now < pickupEndMillis
 
     fun atTime(now: Long): Listing = if (pickupEndMillis == Long.MAX_VALUE) this else copy(
-        minutesLeft = ((pickupEndMillis - now).coerceAtLeast(0) + 59_999L)
-            .div(60_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+        minutesLeft = remainingPickupMinutes(pickupEndMillis, now)
     )
 }

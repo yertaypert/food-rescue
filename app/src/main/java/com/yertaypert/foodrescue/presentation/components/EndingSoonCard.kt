@@ -23,12 +23,7 @@ import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.data.local.SampleData
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
-
-internal fun endingSoonCountdownLabel(minutesLeft: Int): String {
-    val hours = minutesLeft / 60
-    val minutes = minutesLeft % 60
-    return if (hours == 0) "$minutes min" else "$hours h $minutes min"
-}
+import com.yertaypert.foodrescue.presentation.util.pickupDurationLabel
 
 @Composable
 fun EndingSoonCard(
@@ -54,7 +49,7 @@ fun EndingSoonCard(
                 else MaterialTheme.colorScheme.tertiaryContainer
             ) {
                 Text(
-                    text = endingSoonCountdownLabel(listing.minutesLeft),
+                    text = pickupDurationLabel(listing.minutesLeft),
                     modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (urgent) MaterialTheme.colorScheme.onError

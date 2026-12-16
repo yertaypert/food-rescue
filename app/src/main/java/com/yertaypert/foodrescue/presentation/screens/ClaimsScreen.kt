@@ -42,6 +42,7 @@ import com.yertaypert.foodrescue.domain.model.pickupWindowLabel
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
+import com.yertaypert.foodrescue.presentation.util.activityCountdownLabel
 
 @Composable
 fun ClaimsRoute(
@@ -54,7 +55,8 @@ fun ClaimsRoute(
     ActivityScreen(
         state, onBrowse, viewModel::retry, viewModel::loadAddress, viewModel::cancel,
         title = if (onBack == null) "Activity" else "Existing pickups",
-        onBack = onBack
+        onBack = onBack,
+        showPickupCountdown = onBack == null
     )
 }
 
@@ -66,7 +68,8 @@ fun ActivityScreen(
     onRetryAddress: (Reservation) -> Unit,
     onCancel: (Reservation) -> Unit,
     title: String = "Activity",
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    showPickupCountdown: Boolean = true
 ) {
     var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmingCancellation by rememberSaveable { mutableStateOf(false) }
@@ -92,6 +95,7 @@ fun ActivityScreen(
                         items(state.upcoming, key = { it.id }) { reservation ->
                             PickupCard(reservation.title, reservation.giverName, reservation.status.label) {
                                 Text(pickupWindowLabel(reservation.pickupStartMillis, reservation.pickupEndMillis))
+                                if (showPickupCountdown) Text(reservation.activityCountdownLabel(state.now))
                                 val address = state.addresses[reservation.id]
                                 when {
                                     address != null -> Text(address.address)
@@ -217,7 +221,12 @@ private fun ActivityPreview() {
         ReservationStatus.Reserved, now)
     FoodRescueTheme {
         ActivityScreen(
-            ActivityUiState(loading = false, upcoming = listOf(reservation), addresses = mapOf("1" to PickupAddress("82 Abay Avenue"))),
+            ActivityUiState(
+                loading = false,
+                upcoming = listOf(reservation),
+                addresses = mapOf("1" to PickupAddress("82 Abay Avenue")),
+                now = now
+            ),
             onBrowse = {}, onRetry = {}, onRetryAddress = {}, onCancel = {}
         )
     }

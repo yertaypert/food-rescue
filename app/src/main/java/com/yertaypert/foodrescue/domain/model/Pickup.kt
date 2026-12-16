@@ -38,6 +38,10 @@ data class Reservation(
     }
 }
 
+internal fun remainingPickupMinutes(deadline: Long, now: Long): Int =
+    ((deadline - now).coerceAtLeast(0) + 59_999L)
+        .div(60_000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+
 fun pickupWindowLabel(start: Long, end: Long): String {
     val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .withZone(ZoneId.systemDefault())
