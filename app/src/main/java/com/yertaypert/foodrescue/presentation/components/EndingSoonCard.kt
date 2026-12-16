@@ -24,6 +24,12 @@ import com.yertaypert.foodrescue.data.local.SampleData
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 
+internal fun endingSoonCountdownLabel(minutesLeft: Int): String {
+    val hours = minutesLeft / 60
+    val minutes = minutesLeft % 60
+    return if (hours == 0) "$minutes min" else "$hours h $minutes min"
+}
+
 @Composable
 fun EndingSoonCard(
     listing: Listing,
@@ -48,7 +54,7 @@ fun EndingSoonCard(
                 else MaterialTheme.colorScheme.tertiaryContainer
             ) {
                 Text(
-                    text = "${listing.minutesLeft} min",
+                    text = endingSoonCountdownLabel(listing.minutesLeft),
                     modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
                     style = MaterialTheme.typography.labelSmall,
                     color = if (urgent) MaterialTheme.colorScheme.onError
