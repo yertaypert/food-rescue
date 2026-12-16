@@ -62,6 +62,12 @@ private fun LocalDateTime.pickupTimeMillis(zone: ZoneId): Long? {
 
 enum class PickupAddressBookStatus { Loading, Ready, Unavailable, AccessDenied }
 
+sealed interface ListingPickupAddressState {
+    data object Loading : ListingPickupAddressState
+    data class Ready(val address: String) : ListingPickupAddressState
+    data object Unavailable : ListingPickupAddressState
+}
+
 data class MyListingsUiState(
     val loading: Boolean = true,
     val loadError: Boolean = false,
@@ -76,7 +82,8 @@ data class MyListingsUiState(
     val addressBookStatus: PickupAddressBookStatus = PickupAddressBookStatus.Loading,
     val addressBusy: Boolean = false,
     val addressError: String? = null,
-    val savedAddress: SavedAddress? = null
+    val savedAddress: SavedAddress? = null,
+    val listingPickupAddresses: Map<String, ListingPickupAddressState> = emptyMap()
 )
 
 @HiltViewModel
@@ -123,6 +130,33 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
     }
 
     fun resetEditor() = _state.update { it.copy(published = false, actionError = null) }
+
+    fun loadListingPickupAddress(listingId: String, retry: Boolean) {
+        val current = _state.value
+        if (current.listings.none { it.id == listingId }) return
+        val addressState = current.listingPickupAddresses[listingId]
+        if (addressState != null && !(retry && addressState == ListingPickupAddressState.Unavailable)) return
+
+        _state.update {
+            it.copy(
+                listingPickupAddresses = it.listingPickupAddresses +
+                    (listingId to ListingPickupAddressState.Loading)
+            )
+        }
+        viewModelScope.launch {
+            val result = try {
+                ListingPickupAddressState.Ready(repository.getPickupAddress(listingId).address)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("MyListingsViewModel", "Could not load listing pickup address", e)
+                ListingPickupAddressState.Unavailable
+            }
+            _state.update {
+                it.copy(listingPickupAddresses = it.listingPickupAddresses + (listingId to result))
+            }
+        }
+    }
 
     fun observeAddressBook(uid: String, retry: Boolean = false) {
         if (!retry && observedAddressOwner == uid) return

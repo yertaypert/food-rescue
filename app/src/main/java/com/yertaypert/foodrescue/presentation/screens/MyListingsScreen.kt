@@ -57,7 +57,8 @@ fun MyListingsRoute(
     var showAddresses by rememberSaveable { mutableStateOf(false) }
     MyListingsScreen(
         state, viewModel::retry, onNewListing, onExistingPickups,
-        viewModel::withdraw, viewModel::confirm, onAddresses = { showAddresses = true }
+        viewModel::withdraw, viewModel::confirm, onAddresses = { showAddresses = true },
+        onLoadListingPickupAddress = viewModel::loadListingPickupAddress
     )
     if (showAddresses && state.approved) BusinessAddressBook(userId, state, viewModel,
         onDismiss = { showAddresses = false })
@@ -159,7 +160,8 @@ private fun MyListingsScreen(
     onExistingPickups: () -> Unit,
     onWithdraw: (Listing) -> Unit,
     onConfirm: (Listing) -> Unit,
-    onAddresses: () -> Unit
+    onAddresses: () -> Unit,
+    onLoadListingPickupAddress: (listingId: String, retry: Boolean) -> Unit
 ) {
     var pendingActionId by rememberSaveable { mutableStateOf<String?>(null) }
     var withdrawing by rememberSaveable { mutableStateOf(false) }
@@ -187,7 +189,16 @@ private fun MyListingsScreen(
                     }
                     if (state.listings.isEmpty()) item { Text("No listings yet.") }
                     items(state.listings, key = { it.id }) { listing ->
+                        LaunchedEffect(listing.id) { onLoadListingPickupAddress(listing.id, false) }
                         PickupCard(listing.title, listing.pickupWindow, listing.statusLabel(state.now)) {
+                            when (val address = state.listingPickupAddresses[listing.id]) {
+                                is ListingPickupAddressState.Ready -> Text(address.address)
+                                ListingPickupAddressState.Unavailable ->
+                                    PickupError("Could not load the pickup address.") {
+                                        onLoadListingPickupAddress(listing.id, true)
+                                    }
+                                ListingPickupAddressState.Loading, null -> Text("Loading pickup address…")
+                            }
                             if (listing.isAvailable(state.now)) {
                                 TextButton(enabled = !state.busy, onClick = {
                                     withdrawing = true
@@ -302,7 +313,7 @@ private fun MyListingsPreview() {
     FoodRescueTheme {
         MyListingsScreen(
             MyListingsUiState(loading = false, approved = true),
-            {}, {}, {}, {}, {}, {}
+            {}, {}, {}, {}, {}, {}, { _, _ -> }
         )
     }
 }
