@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,6 +31,9 @@ import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingStatus
 import com.yertaypert.foodrescue.presentation.components.CategorySelector
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
+import com.yertaypert.foodrescue.presentation.components.PickupWindowEditor
+import com.yertaypert.foodrescue.presentation.components.PickupWindowSelection
+import com.yertaypert.foodrescue.presentation.components.defaultPickupWindow
 import com.yertaypert.foodrescue.presentation.components.SavedAddressRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -37,7 +41,9 @@ import androidx.compose.runtime.key
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
+import java.time.Instant
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 @Composable
 fun MyListingsRoute(
@@ -76,7 +82,8 @@ fun NewListingRoute(userId: String, onBack: () -> Unit, viewModel: MyListingsVie
     }
     PickupScaffold("New listing", onBack) { padding ->
         ListingForm(state, selected?.id, selected?.title, onChooseAddress = { showAddresses = true },
-            onPublish = viewModel::publish, modifier = Modifier.padding(padding))
+            onPublish = viewModel::publish, onPickupChange = viewModel::clearExpiredPickupError,
+            modifier = Modifier.padding(padding))
     }
     if (showAddresses && state.approved) BusinessAddressBook(userId, state, viewModel,
         onDismiss = { showAddresses = false }, selectedId = selected?.id, onSelect = { id ->
@@ -227,17 +234,19 @@ private fun ListingForm(
     addressId: String?,
     addressTitle: String?,
     onChooseAddress: () -> Unit,
-    onPublish: (String, String, Category, String, String, String) -> Unit,
+    onPublish: (String, String, Category, String, LocalDateTime?, LocalDateTime) -> PickupPublishResult,
+    onPickupChange: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(Category.Bakery) }
-    var start by rememberSaveable { mutableStateOf(LocalDateTime.now().format(pickupInputFormat)) }
-    var end by rememberSaveable { mutableStateOf(LocalDateTime.now().plusHours(1).format(pickupInputFormat)) }
+    var pickup by rememberSaveable {
+        mutableStateOf<PickupWindowSelection?>(defaultPickupWindow(LocalDateTime.now()))
+    }
     val enabled = !state.busy && state.approved
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
@@ -257,15 +266,21 @@ private fun ListingForm(
                         Text(if (addressId == null) "Choose pickup address" else "Change pickup address")
                     }
                 }
-                OutlinedTextField(start, { start = it }, Modifier.fillMaxWidth(), enabled = enabled,
-                    label = { Text("Pickup starts") }, singleLine = true)
-                OutlinedTextField(end, { end = it }, Modifier.fillMaxWidth(), enabled = enabled,
-                    label = { Text("Pickup ends") }, singleLine = true,
-                    supportingText = { Text("Local time, YYYY-MM-DD HH:MM") })
+                PickupWindowEditor(
+                    pickup, Instant.ofEpochMilli(state.now).atZone(ZoneId.systemDefault()).toLocalDateTime(),
+                    enabled, onChange = {
+                        pickup = it
+                        onPickupChange()
+                    }
+                )
                 state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!state.approved) Text("This account is no longer approved to publish.")
-                Button(enabled = enabled && addressId != null, onClick = {
-                    addressId?.let { onPublish(title, description, category, it, start, end) }
+                Button(enabled = enabled && addressId != null && pickup != null, onClick = {
+                    val window = pickup
+                    if (addressId != null && window != null) {
+                        val result = onPublish(title, description, category, addressId, window.start, window.end)
+                        if (result == PickupPublishResult.DeadlineExpired) pickup = null
+                    }
                 }) {
                     Text(if (state.busy) "Publishing…" else "Publish free listing")
                 }

@@ -27,15 +27,38 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.DateTimeParseException
-import java.time.format.ResolverStyle
-import java.util.Locale
 import javax.inject.Inject
 
-internal val pickupInputFormat = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", Locale.ROOT)
-    .withResolverStyle(ResolverStyle.STRICT)
 private const val ADDRESS_BOOK_TIMEOUT_MS = 10_000L
+private const val EXPIRED_PICKUP_MESSAGE = "That pickup end time has passed. Pick a new time."
+
+internal enum class PickupPublishResult { Handled, DeadlineExpired }
+
+internal sealed interface PickupPublishTimes {
+    data class Valid(val startMillis: Long, val endMillis: Long) : PickupPublishTimes
+    data object Expired : PickupPublishTimes
+    data object InvalidLocalTime : PickupPublishTimes
+}
+
+internal fun pickupPublishTimes(
+    start: LocalDateTime?,
+    end: LocalDateTime,
+    zone: ZoneId,
+    publishedAt: Long
+): PickupPublishTimes {
+    val endMillis = end.pickupTimeMillis(zone) ?: return PickupPublishTimes.InvalidLocalTime
+    if (endMillis <= publishedAt) return PickupPublishTimes.Expired
+    val startMillis = if (start == null) publishedAt else {
+        val scheduled = start.pickupTimeMillis(zone) ?: return PickupPublishTimes.InvalidLocalTime
+        maxOf(scheduled, publishedAt)
+    }
+    return PickupPublishTimes.Valid(startMillis, endMillis)
+}
+
+private fun LocalDateTime.pickupTimeMillis(zone: ZoneId): Long? {
+    val offset = zone.rules.getValidOffsets(this).singleOrNull() ?: return null
+    return toInstant(offset).toEpochMilli()
+}
 
 enum class PickupAddressBookStatus { Loading, Ready, Unavailable, AccessDenied }
 
@@ -165,29 +188,51 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
         }
     }
 
-    fun publish(title: String, description: String, category: Category, addressId: String, start: String, end: String) {
-        if (_state.value.busy || !_state.value.approved) return
-        val draft = try {
-            ListingDraft(title.trim(), description.trim(), category, addressId, parseTime(start), parseTime(end))
-        } catch (_: DateTimeParseException) {
-            _state.update { it.copy(actionError = "Enter valid pickup dates and times using YYYY-MM-DD HH:MM.") }
-            return
+    internal fun publish(
+        title: String,
+        description: String,
+        category: Category,
+        addressId: String,
+        start: LocalDateTime?,
+        end: LocalDateTime
+    ): PickupPublishResult {
+        if (_state.value.busy || !_state.value.approved) return PickupPublishResult.Handled
+        val publishedAt = System.currentTimeMillis()
+        val times = when (val result = pickupPublishTimes(start, end, ZoneId.systemDefault(), publishedAt)) {
+            PickupPublishTimes.Expired -> {
+                _state.update { it.copy(actionError = EXPIRED_PICKUP_MESSAGE, now = publishedAt) }
+                return PickupPublishResult.DeadlineExpired
+            }
+            PickupPublishTimes.InvalidLocalTime -> {
+                _state.update { it.copy(actionError = "Choose pickup times that occur once in your local time zone.") }
+                return PickupPublishResult.Handled
+            }
+            is PickupPublishTimes.Valid -> result
         }
+        val draft = ListingDraft(
+            title.trim(), description.trim(), category, addressId, times.startMillis, times.endMillis
+        )
         val error = when {
             draft.title.length !in 1..100 -> "Enter a food name between 1 and 100 characters."
             draft.description.length !in 1..1000 -> "Enter a description between 1 and 1,000 characters."
             addressId.isBlank() -> "Choose a pickup address."
             draft.pickupStartMillis >= draft.pickupEndMillis -> "Pickup must end after it starts."
-            draft.pickupEndMillis <= System.currentTimeMillis() -> "Choose a pickup window that ends in the future."
             else -> null
         }
         if (error != null) {
             _state.update { it.copy(actionError = error) }
-            return
+            return PickupPublishResult.Handled
         }
         act("Could not publish the listing. Try again.") {
             repository.publish(draft)
             _state.update { it.copy(published = true) }
+        }
+        return PickupPublishResult.Handled
+    }
+
+    internal fun clearExpiredPickupError() {
+        _state.update {
+            if (it.actionError == EXPIRED_PICKUP_MESSAGE) it.copy(actionError = null) else it
         }
     }
 
@@ -197,13 +242,6 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
 
     fun confirm(listing: Listing) = act("Could not confirm the pickup. Try again.") {
         repository.confirmPickup(listing)
-    }
-
-    private fun parseTime(input: String): Long {
-        val value = LocalDateTime.parse(input.trim(), pickupInputFormat)
-        val offset = ZoneId.systemDefault().rules.getValidOffsets(value).singleOrNull()
-            ?: throw DateTimeParseException("Ambiguous or invalid local time", input, 0)
-        return value.toInstant(offset).toEpochMilli()
     }
 
     private fun act(fallbackMessage: String, operation: suspend () -> Unit) {
