@@ -43,11 +43,19 @@ This uses the existing Firestore database on Firebase Spark. Publish the updated
 
 For a local demo, start `firebase emulators:start --project demo-foodrescue --only auth,firestore` in one terminal. For an Android emulator, install with `./gradlew installDebug -PfoodRescueFirebaseEmulator=true`. To connect over ADB instead, forward ports 9099 and 8080 with `adb reverse` and add `-PfoodRescueFirebaseEmulatorHost=127.0.0.1` to the install command.
 
+### Notification inbox
+
+Sign in and tap the Feed bell to review pickup updates grouped by date. The badge counts unread updates up to **99+**. Tap an entry to mark it read and jump to its listing in **My Listings** or its reservation in **Activity**. **Mark all as read** covers the current inbox. Read status syncs across devices.
+
+The inbox shows bookings, cancellations, completed handoffs and missed pickups. Businesses also see listings that expired while available. Seekers see reminders for pickups booked by reminder time and still active then. The history works even if Android alerts are disabled or dismissed. Use **Enable notifications** in the inbox to open Android settings.
+
+Before installing the updated app on a new Firebase project, publish `firestore.rules`. The inbox reads the account’s reservation history, business listings and private read markers. This adds Firestore reads as history grows and one write per newly read event. Old completed or cancelled reservations can lack a booking time, so only their known outcome appears.
+
 ### Pickup reminders
 
 Each signed-in device that syncs a reservation before the reminder time schedules one local notification. It targets 15 minutes before pickup ends, or the opening time for shorter windows. Late bookings skip the alert. Tap the reminder to open **Activity**.
 
-Allow notifications from the feed bell. Android may delay background work. The app waits for a fresh online reservation check and skips expired, cancelled, completed or signed-out pickups. No scheduled Firebase sender is required.
+Allow notifications after sign-in or from Android settings. Android may delay background work. The app waits for a fresh online reservation check and skips expired, cancelled, completed or signed-out pickups. No scheduled Firebase sender is required.
 
 ### Giver reservation alerts
 
@@ -59,7 +67,7 @@ This uses the existing Firestore database and notification permission. Backgroun
 
 ### Push notifications (FCM)
 
-The app registers with Firebase Cloud Messaging after sign-in. The registration token is stored as `fcmToken` on `users/{uid}` and is refreshed by `PushService` whenever FCM rotates it. On Android 13+ the notification permission is requested right after sign-in (or from the feed's bell icon), never at app launch.
+The app registers with Firebase Cloud Messaging after sign-in. The registration token is stored as `fcmToken` on `users/{uid}` and is refreshed by `PushService` whenever FCM rotates it. On Android 13+ the notification permission is requested right after sign-in, never at app launch.
 
 - Foreground messages are received by `PushService.onMessageReceived` and posted through `NotificationHelper` on the `food_rescue_updates` channel.
 - Background notification-payload messages are shown by the system using the same channel and the default notification icon declared in the manifest.
@@ -89,7 +97,7 @@ Normal reports can take up to 24 hours.
 |---|---|---|
 | `INTERNET` | Connects to Firebase services | Granted automatically at install |
 | `ACCESS_COARSE_LOCATION` | Estimates pickup distances from the device | Requested when the user chooses **Use current location**. See [Location](#location-proximity-feature) |
-| `POST_NOTIFICATIONS` | Shows pickup reminders, giver alerts and push notifications | Runtime permission on Android 13+, requested after sign-in or from the feed's bell icon |
+| `POST_NOTIFICATIONS` | Shows pickup reminders, giver alerts and push notifications | Runtime permission on Android 13+, requested after sign-in |
 
 ## Tech stack
 

@@ -88,8 +88,9 @@ service cloud.firestore {
     function validReservationCreation(id, listing, reservation) {
       return reservation.keys().hasOnly([
           'listingId', 'claimantId', 'ownerId', 'title', 'giverName', 'pickupStart',
-          'pickupEnd', 'status', 'updatedAt'
+          'pickupEnd', 'status', 'updatedAt', 'createdAt'
         ])
+        && (!('createdAt' in reservation) || reservation.createdAt == request.time)
         && reservation.listingId == id
         && canReserve()
         && reservation.claimantId == request.auth.uid
@@ -138,8 +139,16 @@ service cloud.firestore {
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['accountType']);
     }
 
+    match /users/{userId}/notificationReads/{eventId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow create, update: if signedIn() && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['readAt'])
+        && request.resource.data.readAt == request.time;
+    }
+
     match /users/{userId}/{subcollection}/{document=**} {
-      allow read, write: if signedIn() && request.auth.uid == userId;
+      allow read, write: if subcollection != 'notificationReads'
+        && signedIn() && request.auth.uid == userId;
     }
 
     match /pilotBusinesses/{userId} {

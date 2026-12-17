@@ -35,6 +35,9 @@ import com.yertaypert.foodrescue.presentation.screens.LoginRoute
 import com.yertaypert.foodrescue.presentation.screens.MyListingsRoute
 import com.yertaypert.foodrescue.presentation.screens.MyListingsViewModel
 import com.yertaypert.foodrescue.presentation.screens.NewListingRoute
+import com.yertaypert.foodrescue.presentation.screens.NotificationsRoute
+import com.yertaypert.foodrescue.presentation.screens.NotificationsViewModel
+import com.yertaypert.foodrescue.presentation.screens.NotificationsUiState
 import com.yertaypert.foodrescue.presentation.screens.ProfileRoute
 import com.yertaypert.foodrescue.presentation.screens.SignUpRoute
 import com.yertaypert.foodrescue.presentation.util.rememberNotificationPermissionRequest
@@ -45,6 +48,7 @@ object Routes {
     const val LOGIN = "login"
     const val SIGNUP_USER = "signup_user"
     const val SIGNUP_GIVER = "signup_giver"
+    const val NOTIFICATIONS = "notifications"
     const val PROFILE = "profile"
     const val CLAIMS = "claims"
     const val MY_LISTINGS = "my_listings"
@@ -69,6 +73,12 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
     val entry by navController.currentBackStackEntryAsState()
     val route = entry?.destination?.route
     val isBusiness = session.access == AccountAccess.Business
+
+    val inbox: NotificationsViewModel = hiltViewModel()
+    LaunchedEffect(session) { inbox.setAccount(session) }
+    val history by inbox.state.collectAsStateWithLifecycle()
+    val inboxState = history.takeIf { it.session == session } ?: NotificationsUiState(session)
+    val canOpenInbox = isBusiness || session.access == AccountAccess.Regular
 
     fun openTab(tab: String) {
         if (navController.currentDestination?.route == tab) return
@@ -107,7 +117,8 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
         val businessRoute = route in setOf(Routes.MY_LISTINGS, Routes.NEW_LISTING, Routes.EXISTING_PICKUPS)
         if ((businessRoute && !isBusiness) ||
             (route == Routes.CLAIMS && (session.uid == null || isBusiness)) ||
-            (route == Routes.PROFILE && session.uid == null)
+            (route == Routes.PROFILE && session.uid == null) ||
+            (route == Routes.NOTIFICATIONS && !canOpenInbox)
         ) {
             openTab(Routes.FEED)
         }
@@ -156,11 +167,19 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                         navController.navigate(destination)
                     },
                     accountId = session.uid,
+                    unreadCount = if (canOpenInbox) inboxState.unreadIds.size else null,
                     onNotificationsClick = {
-                        requestNotificationPermission()
-                        pushTokenViewModel.syncToken()
+                        navController.navigate(Routes.NOTIFICATIONS) { launchSingleTop = true }
                     }
                 )
+            }
+            composable(Routes.NOTIFICATIONS) {
+                if (canOpenInbox) NotificationsRoute(inboxState, inbox,
+                    onBack = { navController.popBackStack() },
+                    onOpen = { id ->
+                        navController.navigate(if (isBusiness) Routes.MY_LISTINGS else Routes.CLAIMS)
+                        navController.currentBackStackEntry?.savedStateHandle?.set("inboxTarget", id)
+                    })
             }
             composable(
                 route = Routes.DETAIL,
@@ -225,6 +244,7 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                 if (isBusiness && session.uid != null) {
                     val viewModel: MyListingsViewModel = hiltViewModel(listingsEntry, key = session.uid)
                     MyListingsRoute(
+                        targetId = listingsEntry.savedStateHandle["inboxTarget"],
                         userId = requireNotNull(session.uid),
                         onNewListing = {
                             viewModel.resetEditor()
@@ -242,9 +262,11 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                         viewModel = hiltViewModel(listingsEntry, key = session.uid))
                 }
             }
-            composable(Routes.CLAIMS) {
+            composable(Routes.CLAIMS) { claimsEntry ->
                 if (session.uid != null && session.access != AccountAccess.Loading && !isBusiness) {
-                    ClaimsRoute(onBrowse = { openTab(Routes.FEED) })
+                    ClaimsRoute(onBrowse = { openTab(Routes.FEED) },
+                        targetId = claimsEntry.savedStateHandle["inboxTarget"],
+                        viewModel = hiltViewModel(claimsEntry, key = session.uid))
                 }
             }
             composable(Routes.EXISTING_PICKUPS) {

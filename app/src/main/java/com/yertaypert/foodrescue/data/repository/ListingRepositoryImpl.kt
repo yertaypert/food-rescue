@@ -63,6 +63,9 @@ class ListingRepositoryImpl @Inject constructor(
 
     override fun observeMyListings() = listings.whereEqualTo("ownerId", userId()).observeListingQuery()
 
+    override fun observeOwnedReservations() = reservations.whereEqualTo("ownerId", userId()).snapshots()
+        .map { snapshot -> snapshot.documents.map { it.toReservation() } }
+
     override fun observeReservations() = reservations.whereEqualTo("claimantId", userId()).snapshots()
         .map { snapshot -> snapshot.documents.map { it.toReservation() } }
 
@@ -167,6 +170,7 @@ class ListingRepositoryImpl @Inject constructor(
                 "pickupStart" to snapshot.getTimestamp("pickupStart")!!,
                 "pickupEnd" to snapshot.getTimestamp("pickupEnd")!!,
                 "status" to ReservationStatus.Reserved.name,
+                "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             ))
         }.await()
@@ -330,6 +334,7 @@ class ListingRepositoryImpl @Inject constructor(
         pickupStartMillis = requiredMillis("pickupStart"),
         pickupEndMillis = requiredMillis("pickupEnd"),
         status = ReservationStatus.valueOf(requiredString("status")),
+        createdAtMillis = getTimestamp("createdAt")?.toDate()?.time,
         updatedAtMillis = getTimestamp("updatedAt", DocumentSnapshot.ServerTimestampBehavior.ESTIMATE)
             ?.toDate()?.time ?: 0
     )

@@ -32,6 +32,8 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -78,6 +80,7 @@ fun FeedScreen(
     onRetry: () -> Unit,
     onListingClick: (String) -> Unit,
     onProfileClick: () -> Unit,
+    unreadCount: Int?,
     modifier: Modifier = Modifier,
     onNotificationsClick: () -> Unit = {},
     location: FeedLocationUiState = FeedLocationUiState(),
@@ -105,8 +108,14 @@ fun FeedScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onNotificationsClick) {
-                        Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
+                    if (unreadCount != null) IconButton(onClick = onNotificationsClick) {
+                        BadgedBox(badge = {
+                            if (unreadCount > 0) Badge {
+                                Text(if (unreadCount > 99) "99+" else unreadCount.toString())
+                            }
+                        }) {
+                            Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
+                        }
                     }
                     IconButton(onClick = onProfileClick) {
                         Icon(Icons.Outlined.Person, contentDescription = "Profile")
@@ -200,6 +209,7 @@ fun FeedRoute(
     onListingClick: (String) -> Unit,
     onProfileClick: () -> Unit,
     accountId: String?,
+    unreadCount: Int?,
     onNotificationsClick: () -> Unit,
     viewModel: FeedViewModel = hiltViewModel()
 ) {
@@ -272,6 +282,7 @@ fun FeedRoute(
             onRetry = viewModel::onRetry,
             onListingClick = onListingClick,
             onProfileClick = onProfileClick,
+            unreadCount = unreadCount,
             onNotificationsClick = onNotificationsClick,
             location = location,
             onLocationClick = { showLocationPicker = true },
@@ -405,7 +416,7 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
 
 private fun previewScreenState(state: FeedUiState): @Composable () -> Unit = {
     FoodRescueTheme {
-        FeedScreen(state, {}, {}, {}, {}, {})
+        FeedScreen(state, {}, {}, {}, {}, {}, unreadCount = 3)
     }
 }
 

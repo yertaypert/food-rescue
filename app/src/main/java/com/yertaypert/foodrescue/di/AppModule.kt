@@ -22,6 +22,8 @@ import com.yertaypert.foodrescue.domain.repository.FavouritesRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.PushTokenRepository
 import com.yertaypert.foodrescue.domain.repository.UserProfileRepository
+import com.yertaypert.foodrescue.domain.repository.NotificationRepository
+import com.yertaypert.foodrescue.data.repository.FirestoreNotificationRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -31,6 +33,9 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AppModule {
+    @Binds @Singleton
+    abstract fun bindNotificationRepository(impl: FirestoreNotificationRepository): NotificationRepository
+
     @Binds @Singleton
     abstract fun bindGiverAlerts(impl: FirestoreGiverAlerts): GiverAlerts
 

@@ -49,6 +49,7 @@ import com.yertaypert.foodrescue.presentation.util.activityCountdownLabel
 fun ClaimsRoute(
     onBrowse: () -> Unit,
     onBack: (() -> Unit)? = null,
+    targetId: String? = null,
     viewModel: ClaimsViewModel = hiltViewModel()
 ) {
     TrackScreenView("claims")
@@ -57,6 +58,7 @@ fun ClaimsRoute(
         state, onBrowse, viewModel::retry, viewModel::loadAddress, viewModel::cancel, viewModel::loadPickupCode,
         title = if (onBack == null) "Activity" else "Existing pickups",
         onBack = onBack,
+        targetId = targetId,
         showPickupCountdown = onBack == null
     )
 }
@@ -71,12 +73,23 @@ fun ActivityScreen(
     onLoadPickupCode: (Reservation, Boolean) -> Unit,
     title: String = "Activity",
     onBack: (() -> Unit)? = null,
+    targetId: String? = null,
     showPickupCountdown: Boolean = true
 ) {
     var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmingCancellation by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberInboxTarget(targetId, state.loading || state.loadError) { id ->
+        val upcoming = state.upcoming.indexOfFirst { it.id == id }
+        val past = state.past.indexOfFirst { it.id == id }
+        when {
+            upcoming >= 0 -> upcoming + 1
+            past >= 0 -> past + 1 + if (state.upcoming.isEmpty()) 0 else state.upcoming.size + 1
+            else -> null
+        }
+    }
     PickupScaffold(title, onBack) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)

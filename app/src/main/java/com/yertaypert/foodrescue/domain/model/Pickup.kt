@@ -32,7 +32,8 @@ data class Reservation(
     val pickupStartMillis: Long,
     val pickupEndMillis: Long,
     val status: ReservationStatus,
-    val updatedAtMillis: Long
+    val updatedAtMillis: Long,
+    val createdAtMillis: Long? = null
 ) {
     fun statusAt(now: Long) = if (status == ReservationStatus.Reserved && now >= pickupEndMillis) {
         ReservationStatus.Expired

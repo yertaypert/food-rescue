@@ -12,6 +12,7 @@ interface ListingRepository {
     fun observeListings(): Flow<List<Listing>>
     fun observeListing(id: String): Flow<Listing?>
     fun observeMyListings(): Flow<List<Listing>>
+    fun observeOwnedReservations(): Flow<List<Reservation>>
     fun observeReservations(): Flow<List<Reservation>>
     suspend fun getReservationForReminder(uid: String, id: String): Reservation?
     fun observePublishingApproval(userId: String? = null): Flow<Boolean>

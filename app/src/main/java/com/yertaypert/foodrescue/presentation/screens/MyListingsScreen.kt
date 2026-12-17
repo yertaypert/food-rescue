@@ -55,6 +55,7 @@ fun MyListingsRoute(
     userId: String,
     onNewListing: () -> Unit,
     onExistingPickups: () -> Unit,
+    targetId: String? = null,
     viewModel: MyListingsViewModel = hiltViewModel()
 ) {
     TrackScreenView("my_listings")
@@ -63,6 +64,7 @@ fun MyListingsRoute(
     MyListingsScreen(
         state, viewModel::retry, onNewListing, onExistingPickups,
         viewModel::withdraw, viewModel::confirm, viewModel::clearPickupConfirmation,
+        targetId = targetId,
         onAddresses = { showAddresses = true },
         onLoadListingPickupAddress = viewModel::loadListingPickupAddress
     )
@@ -159,7 +161,7 @@ private fun BusinessAddressBook(
 }
 
 @Composable
-private fun MyListingsScreen(
+internal fun MyListingsScreen(
     state: MyListingsUiState,
     onRetry: () -> Unit,
     onNewListing: () -> Unit,
@@ -168,12 +170,21 @@ private fun MyListingsScreen(
     onConfirm: (Listing, String) -> Unit,
     onOpenConfirmation: () -> Unit,
     onAddresses: () -> Unit,
-    onLoadListingPickupAddress: (listingId: String, retry: Boolean) -> Unit
+    onLoadListingPickupAddress: (listingId: String, retry: Boolean) -> Unit,
+    targetId: String?
 ) {
     var pendingWithdrawalId by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingReservationId by rememberSaveable { mutableStateOf<String?>(null) }
+    val listState = rememberInboxTarget(targetId, state.loading || state.loadError) { id ->
+        val index = state.listings.indexOfFirst { it.id == id }
+        var headers = if (state.approved) 2 else 1
+        if (state.hasExistingPickups) headers++
+        if (state.actionError != null) headers++
+        if (index >= 0) headers + index else null
+    }
     PickupScaffold("My Listings", onBack = null) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
@@ -400,7 +411,7 @@ private fun MyListingsPreview() {
     FoodRescueTheme {
         MyListingsScreen(
             MyListingsUiState(loading = false, approved = true),
-            {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> }
+            {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> }, targetId = null
         )
     }
 }

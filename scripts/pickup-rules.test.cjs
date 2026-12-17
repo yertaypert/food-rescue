@@ -59,7 +59,7 @@ function publish(db, id, data = listing(), address = { address: '82 Abay Avenue'
     return batch.commit();
 }
 
-function reserve(db, claimedBy, id, reservationId) {
+function reserve(db, claimedBy, id, reservationId, timestamps = { createdAt: serverTimestamp() }) {
     return runTransaction(db, async (tx) => {
         const listingRef = doc(db, 'listings', id);
         const data = (await tx.get(listingRef)).data();
@@ -68,7 +68,7 @@ function reserve(db, claimedBy, id, reservationId) {
         tx.set(doc(db, 'reservations', reservationId), {
             listingId: id, claimantId: claimedBy, ownerId: data.ownerId, title: data.title,
             giverName: data.giverName, pickupStart: data.pickupStart, pickupEnd: data.pickupEnd,
-            status: 'Reserved', updatedAt: serverTimestamp(),
+            status: 'Reserved', updatedAt: serverTimestamp(), ...timestamps,
         });
     });
 }
@@ -415,4 +415,39 @@ test('only regular accounts can reserve, and a client cannot change or remove it
     await assertFails(deleteDoc(doc(otherDonor, 'users/other-donor')));
     await assertSucceeds(updateDoc(doc(otherDonor, 'users/other-donor'), { displayName: 'Bakery' }));
     await assertSucceeds(reserve(buyer, 'buyer', 'food', first));
+});
+
+test('inbox retains booking time through cancellation and supports older clients', async () => {
+    const owner = client('donor');
+    const buyer = client('buyer');
+    await publish(owner, 'bread');
+    await assertFails(reserve(buyer, 'buyer', 'bread', first, { createdAt: Timestamp.fromMillis(1) }));
+    await assertSucceeds(reserve(buyer, 'buyer', 'bread', first));
+    const ref = doc(buyer, 'reservations', first);
+    const booked = (await getDocFromServer(ref)).get('createdAt');
+    const forged = writeBatch(buyer);
+    finishInBatch(forged, buyer, 'bread', first, true);
+    forged.update(ref, { createdAt: Timestamp.fromMillis(1) });
+    await assertFails(forged.commit());
+    await finish(buyer, 'bread', first, true);
+    assert.ok(booked.isEqual((await getDocFromServer(ref)).get('createdAt')));
+    await assertSucceeds(reserve(buyer, 'buyer', 'bread', second, {}));
+    const history = query(collection(owner, 'reservations'), where('ownerId', '==', 'donor'));
+    assert.equal((await getDocsFromServer(history)).size, 2);
+    await assertSucceeds(finish(buyer, 'bread', second, true));
+});
+
+test('only the account owner can see and mark inbox entries read', async () => {
+    const path = 'users/buyer/notificationReads/reservation-confirmed';
+    const owner = client('buyer');
+    const marker = doc(owner, path);
+    const mark = { readAt: serverTimestamp() };
+    await assertSucceeds(setDoc(marker, mark));
+    await assertSucceeds(setDoc(marker, mark));
+    await assertSucceeds(getDocsFromServer(collection(owner, 'users/buyer/notificationReads')));
+    await assertFails(setDoc(marker, { extra: true, ...mark }));
+    for (const db of [client('donor'), client('buyer-a'), env.unauthenticatedContext().firestore()]) {
+        await assertFails(getDocFromServer(doc(db, path)));
+        await assertFails(setDoc(doc(db, path), mark));
+    }
 });
