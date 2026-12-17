@@ -50,6 +50,22 @@ The feed opens to **All Almaty** on first launch. Use the location selector to r
 - If current location is unavailable, the feed uses the saved address when available and otherwise sorts by pickup deadline. Choose **All Almaty** to use deadline order at any time.
 - Approved businesses can manage reusable **Pickup addresses** in **My Listings**. New listings display the selected storefront’s full address publicly. The address book stays private, and only the donor and active claimant can read the saved pickup pin. Deploy the updated `firestore.rules` before releasing an app build that publishes storefront addresses.
 
+Try **Абая 44**, **проспект Абая 44** or **Абай даңғылы 44** in either address picker. Known spellings share one street identity. For numbered queries, intersections and different buildings trigger Android lookup and appear as **Approximate** if retained. A pin keeps its selected coordinates. Russian aliases appear below known local addresses and do not change existing saved addresses.
+
+#### Rebuilding the street dictionary
+
+The bundled dictionary and Photon test data use © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) data under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The dictionary was generated from the [Geofabrik Kazakhstan extract](https://download.geofabrik.de/asia/kazakhstan.html) dated 2026-12-16, using Almaty boundary relation 2465058. The app needs no runtime dictionary download.
+
+With Python 3.11, install `osmium==4.4.0` and `shapely==2.2.0` in a virtual environment. From the repository root run:
+
+```bash
+python scripts/almaty-streets.py /path/to/kazakhstan-261216.osm.pbf --report
+python scripts/almaty-streets.py /path/to/kazakhstan-261216.osm.pbf
+./gradlew testDebugUnitTest
+```
+
+The report groups road segments by normalized local name. The generator skips conflicting translations. Review `scripts/almaty-variants.json` when updating the extract. Only add explicit spelling variants. Ambiguous aliases are excluded at lookup time. Coverage varies across neighborhoods.
+
 The address feature uses the existing Firestore setup.
 
 ### Verify a pickup handoff

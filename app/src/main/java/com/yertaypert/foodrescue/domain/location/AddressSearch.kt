@@ -6,7 +6,13 @@ data class SavedAddress(val id: String, val location: LocationData, val label: S
     val title: String get() = label.ifBlank { location.displayName }
 }
 
-data class AddressMatch(val location: LocationData, val hasBuildingNumber: Boolean)
+data class AddressMatch(
+    val location: LocationData,
+    val street: String?,
+    val number: String?,
+    val approximate: Boolean = street.isNullOrBlank() || number.isNullOrBlank(),
+    val russianAlias: String? = null
+)
 
 interface AddressSearch {
     val usesGeoapify: Boolean

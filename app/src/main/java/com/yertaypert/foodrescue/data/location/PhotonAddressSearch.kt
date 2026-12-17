@@ -32,8 +32,7 @@ class PhotonAddressSearch @Inject constructor() {
     suspend fun suggest(query: String): List<AddressMatch> {
         awaitRequestSlot()
         val localQuery = if ("almaty" in query.lowercase() || "алматы" in query.lowercase()) query else "$query Almaty"
-        return api.suggest(localQuery).features.orEmpty().mapNotNull { it.toMatch() }
-            .distinctBy { it.location.displayName }
+        return api.suggest(localQuery).matches()
     }
 
     suspend fun reverse(latitude: Double, longitude: Double): AddressMatch? {
@@ -43,7 +42,7 @@ class PhotonAddressSearch @Inject constructor() {
         Location.distanceBetween(latitude, longitude, match.location.latitude, match.location.longitude, distance)
         if (distance[0] > 500) return null
         return match.copy(location = match.location.copy(latitude = latitude, longitude = longitude),
-            hasBuildingNumber = match.hasBuildingNumber && distance[0] <= 100)
+            approximate = match.approximate || distance[0] > 100)
     }
 
     private suspend fun awaitRequestSlot() = throttle.withLock {
@@ -62,14 +61,16 @@ class PhotonAddressSearch @Inject constructor() {
         suspend fun reverse(@Query("lat") lat: Double, @Query("lon") lon: Double): Results
     }
 
-    private data class Results(val features: List<Feature>?)
-    private data class Geometry(val coordinates: List<Double>?)
-    private data class Properties(
+    internal data class Results(val features: List<Feature>?) {
+        fun matches() = features.orEmpty().mapNotNull { it.toMatch() }
+    }
+    internal data class Geometry(val coordinates: List<Double>?)
+    internal data class Properties(
         val name: String?, val street: String?, val housenumber: String?, val district: String?,
         val city: String?, val state: String?, val countrycode: String?, val type: String?
     )
 
-    private data class Feature(val properties: Properties?, val geometry: Geometry?) {
+    internal data class Feature(val properties: Properties?, val geometry: Geometry?) {
         fun toMatch(): AddressMatch? {
             val place = properties ?: return null
             val city = place.city ?: place.name.takeIf { place.type == "city" } ?: place.state
@@ -80,7 +81,7 @@ class PhotonAddressSearch @Inject constructor() {
             val address = listOfNotNull(place.name, streetAddress.takeIf(String::isNotBlank), place.district, city)
                 .distinct().joinToString(", ").take(300)
             return AddressMatch(LocationData(latitude, longitude, address),
-                !place.street.isNullOrBlank() && !place.housenumber.isNullOrBlank())
+                place.street, place.housenumber)
         }
     }
 }

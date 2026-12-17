@@ -24,21 +24,15 @@ import kotlin.coroutines.resumeWithException
 
 private const val MAX_RESULTS = 5
 private const val SEARCH_TIMEOUT_MS = 8_000L
-private val buildingNumber = Regex("""(?<![\p{L}\d])\d+[\p{L}\d]*(?:[-/]\d+[\p{L}\d]*)*""")
 
 @Singleton
 class AndroidAlmatyAddressLookup @Inject constructor(
-    @param:ApplicationContext private val context: Context
+    @param:ApplicationContext private val context: Context,
+    private val streets: AlmatyStreets
 ) : AlmatyAddressLookup {
 
-    override suspend fun search(streetAddress: String): List<LocationData> {
-        val requestedNumbers = buildingNumber.findAll(streetAddress).map { it.value.lowercase() }.toSet()
-        if (requestedNumbers.isEmpty()) return emptyList()
-        return forward(streetAddress).mapNotNull { address ->
-            val number = address.subThoroughfare?.trim()?.lowercase()
-            address.toMatch()?.takeIf { it.hasBuildingNumber && number in requestedNumbers }?.location
-        }.distinct()
-    }
+    override suspend fun search(streetAddress: String): List<AddressMatch> =
+        streets.matcher().exact(streetAddress, suggest(streetAddress))
 
     override suspend fun suggest(query: String): List<AddressMatch> = forward(query)
         .filter { !it.thoroughfare.isNullOrBlank() }.mapNotNull { it.toMatch() }.distinct()
@@ -58,7 +52,7 @@ class AndroidAlmatyAddressLookup @Inject constructor(
         val distance = FloatArray(1)
         Location.distanceBetween(latitude, longitude, match.location.latitude, match.location.longitude, distance)
         return match.copy(location = match.location.copy(latitude = latitude, longitude = longitude),
-            hasBuildingNumber = match.hasBuildingNumber && distance[0] <= 100)
+            approximate = match.approximate || distance[0] > 100)
     }
 
     private suspend fun lookup(
@@ -99,6 +93,6 @@ class AndroidAlmatyAddressLookup @Inject constructor(
         ) return null
         val label = getAddressLine(0)?.trim()?.takeIf { it.isNotEmpty() && it.length <= 300 } ?: return null
         return AddressMatch(LocationData(latitude, longitude, label),
-            !thoroughfare.isNullOrBlank() && !subThoroughfare.isNullOrBlank())
+            thoroughfare, subThoroughfare)
     }
 }

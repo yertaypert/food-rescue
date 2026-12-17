@@ -21,6 +21,7 @@ private const val TAG = "AddressSearch"
 @Singleton
 class GeoapifyAddressSearch @Inject constructor(
     private val photon: PhotonAddressSearch,
+    private val streets: AlmatyStreets,
     private val androidLookup: AlmatyAddressLookup
 ) : AddressSearch {
     private val api by lazy {
@@ -31,19 +32,25 @@ class GeoapifyAddressSearch @Inject constructor(
     override val usesGeoapify: Boolean get() = BuildConfig.GEOAPIFY_KEY.isNotEmpty()
 
     override suspend fun suggest(query: String): List<AddressMatch> =
-        if (!usesGeoapify) photonOrNull { photon.suggest(query) }.orEmpty().ifEmpty { androidLookup.suggest(query) }
-        else api.suggest(query, BuildConfig.GEOAPIFY_KEY).results.orEmpty()
-            .mapNotNull { it.toMatch() }.distinctBy { it.location }.take(5)
+        streets.matcher().suggestions(query, primary = { text ->
+            if (usesGeoapify) api.suggest(text, BuildConfig.GEOAPIFY_KEY).results.orEmpty()
+                .mapNotNull { it.toMatch() }
+            else photon.suggest(text)
+        }, fallback = androidLookup::suggest)
 
-    override suspend fun reverse(latitude: Double, longitude: Double): AddressMatch? =
-        if (!usesGeoapify) photonOrNull { photon.reverse(latitude, longitude) } ?: androidLookup.reverse(latitude, longitude)
-        else api.reverse(latitude, longitude, BuildConfig.GEOAPIFY_KEY).results.orEmpty()
-            .firstOrNull()?.let { result ->
-                result.toMatch()?.let { match ->
-                    match.copy(location = match.location.copy(latitude = latitude, longitude = longitude),
-                        hasBuildingNumber = match.hasBuildingNumber && (result.distance ?: 0.0) <= 100)
-                }
+    override suspend fun reverse(latitude: Double, longitude: Double): AddressMatch? {
+        val match = if (!usesGeoapify) {
+            photonOrNull { photon.reverse(latitude, longitude) } ?: androidLookup.reverse(latitude, longitude)
+        } else {
+            val result = api.reverse(latitude, longitude, BuildConfig.GEOAPIFY_KEY).results.orEmpty()
+                .firstOrNull() ?: return null
+            result.toMatch()?.let {
+                it.copy(location = it.location.copy(latitude = latitude, longitude = longitude),
+                    approximate = it.approximate || (result.distance ?: 0.0) > 100)
             }
+        }
+        return match?.let { streets.matcher().label(it) }
+    }
 
     private suspend fun <T> photonOrNull(request: suspend () -> T): T? = try {
         request()
@@ -75,7 +82,7 @@ class GeoapifyAddressSearch @Inject constructor(
             val longitude = lon?.takeIf { it in -180.0..180.0 } ?: return null
             val address = formatted?.takeIf { it.isNotBlank() && it.length <= 300 } ?: return null
             return AddressMatch(LocationData(latitude, longitude, address),
-                !street.isNullOrBlank() && !housenumber.isNullOrBlank())
+                street, housenumber)
         }
     }
 }

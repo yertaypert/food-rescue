@@ -76,7 +76,9 @@ internal fun AddressPicker(
     var latitude by rememberSaveable { mutableStateOf(existing?.location?.latitude ?: 43.239) }
     var longitude by rememberSaveable { mutableStateOf(existing?.location?.longitude ?: 76.945) }
     var zoom by rememberSaveable { mutableStateOf(if (existing == null) 13.0 else 17.0) }
+    var russianAlias by rememberSaveable { mutableStateOf<String?>(null) }
     var buildingRequired by rememberSaveable { mutableStateOf(false) }
+    var fromApproximate by rememberSaveable { mutableStateOf(false) }
     var pin by remember { mutableStateOf<LatLng?>(null) }
     var pinMatch by remember { mutableStateOf<AddressMatch?>(null) }
     var pinError by remember { mutableStateOf<String?>(null) }
@@ -97,7 +99,7 @@ internal fun AddressPicker(
         loading = true
         try {
             if (!manual) delay(350)
-            matches = if (manual) viewModel.manualLookup.search(text).map { AddressMatch(it, true) }
+            matches = if (manual) viewModel.manualLookup.search(text)
                 else viewModel.search.suggest(text)
             if (matches.isEmpty()) error = "No matching address in Almaty."
         } catch (e: CancellationException) {
@@ -129,12 +131,14 @@ internal fun AddressPicker(
         latitude = match.location.latitude
         longitude = match.location.longitude
         zoom = 17.0
-        buildingRequired = business && !match.hasBuildingNumber
+        buildingRequired = business && match.approximate
+        russianAlias = match.russianAlias
         address = if (buildingRequired) "" else match.location.displayName
         page = PickerPage.Review
     }
 
-    fun openMap() {
+    fun openMap(approximate: Boolean = false) {
+        fromApproximate = approximate
         mapError = false
         pin = null
         page = PickerPage.Map
@@ -164,11 +168,10 @@ internal fun AddressPicker(
                                     pin = point
                                 }, onError = { mapError = true }, modifier = Modifier.fillMaxWidth().weight(1f))
                         }
-                        Text(pinMatch?.let { if (it.hasBuildingNumber) it.location.displayName
-                            else "Nearest address: ${it.location.displayName}" }
-                            ?: pinError ?: "Move the map under the pin.")
+                        pinMatch?.let { AddressResult(it) }
+                            ?: Text(pinError ?: "Move the map under the pin.")
                         if (pinError != null) TextButton(onClick = { retry++ }) { Text("Retry lookup") }
-                        Button(onClick = { pinMatch?.let(::review) }, enabled = pinMatch != null) { Text("Use this pin") }
+                        Button(onClick = { pinMatch?.let { review(it.copy(approximate = fromApproximate || it.approximate)) } }, enabled = pinMatch != null) { Text("Use this pin") }
                     }
                     AddressCredits(usesGeoapify, map = true)
                     TextButton(onClick = { page = PickerPage.Search }) { Text("Back to search") }
@@ -186,29 +189,37 @@ internal fun AddressPicker(
                             if (!manual && error != null) TextButton(onClick = { retry++ }) { Text("Retry search") }
                             matches.forEach { match ->
                                 TextButton(onClick = {
-                                    if (!match.hasBuildingNumber) {
+                                    if (match.approximate) {
                                         latitude = match.location.latitude
                                         longitude = match.location.longitude
                                         zoom = 16.0
-                                        openMap()
+                                        openMap(approximate = true)
                                     } else review(match)
-                                }) { Text(match.location.displayName) }
+                                }) { AddressResult(match) }
                             }
-                            if (!manual) AddressCredits(usesGeoapify)
-                            TextButton(onClick = ::openMap) { Text("Set pin on map") }
+                            AddressCredits(usesGeoapify, manual = manual)
+                            TextButton(onClick = { openMap() }) { Text("Set pin on map") }
                             TextButton(onClick = { manual = !manual; submitted = "" }) {
                                 Text(if (manual) "Use address suggestions" else "Enter address manually")
                             }
                         } else {
-                            OutlinedTextField(address, { if (it.length <= 300) address = it },
+                            OutlinedTextField(address, {
+                                if (it.length <= 300) {
+                                    address = it
+                                    russianAlias = null
+                                }
+                            },
                                 modifier = Modifier.fillMaxWidth(), enabled = !saving,
                                 label = { Text(if (buildingRequired) "Street and building number" else "Address") })
+                            if (buildingRequired) Text("Approximate location. Confirm the street and building number.",
+                                style = MaterialTheme.typography.bodySmall)
+                            russianAlias?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             OutlinedTextField(label, { if (it.length <= 60) label = it },
                                 modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving,
                                 label = { Text(if (business) "Location name (optional)" else "Label (optional)") })
-                            if (!manual) AddressCredits(usesGeoapify)
+                            AddressCredits(usesGeoapify, manual = manual)
                             TextButton(onClick = { page = PickerPage.Search }, enabled = !saving) { Text("Search again") }
-                            TextButton(onClick = ::openMap, enabled = !saving) { Text("Adjust pin on map") }
+                            TextButton(onClick = { openMap() }, enabled = !saving) { Text("Adjust pin on map") }
                             saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                             Button(onClick = { onSave(LocationData(latitude, longitude, address.trim()), label.trim()) },
                                 enabled = !saving && address.isNotBlank() && (!business || address.any(Char::isDigit))) {
@@ -224,9 +235,21 @@ internal fun AddressPicker(
 }
 
 @Composable
-private fun AddressCredits(usesGeoapify: Boolean, map: Boolean = false) {
+internal fun AddressResult(match: AddressMatch) {
+    Column(Modifier.fillMaxWidth()) {
+        if (match.approximate) Text("Approximate", style = MaterialTheme.typography.labelSmall)
+        Text(match.location.displayName)
+        match.russianAlias?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun AddressCredits(usesGeoapify: Boolean, map: Boolean = false, manual: Boolean = false) {
     Text(buildAnnotatedString {
-        if (usesGeoapify) withLink(LinkAnnotation.Url("https://www.geoapify.com/")) { append("Powered by Geoapify") }
+        if (manual) append("Android Geocoder")
+        else if (usesGeoapify) withLink(LinkAnnotation.Url("https://www.geoapify.com/")) { append("Powered by Geoapify") }
         else {
             withLink(LinkAnnotation.Url("https://photon.komoot.io/")) { append("Photon") }
             if (map) {
@@ -235,7 +258,7 @@ private fun AddressCredits(usesGeoapify: Boolean, map: Boolean = false) {
             }
         }
         append(" · ")
-        withLink(LinkAnnotation.Url("https://www.openstreetmap.org/copyright")) { append("© OpenStreetMap") }
+        withLink(LinkAnnotation.Url("https://www.openstreetmap.org/copyright")) { append("© OpenStreetMap contributors · ODbL") }
         if (map) {
             append(" · ")
             withLink(LinkAnnotation.Url("https://openmaptiles.org/")) { append("© OpenMapTiles") }
