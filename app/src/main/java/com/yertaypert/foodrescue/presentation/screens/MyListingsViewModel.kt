@@ -237,7 +237,8 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
         addressId: String,
         start: LocalDateTime?,
         end: LocalDateTime,
-        pickupInstructions: String
+        pickupInstructions: String,
+        photoJpeg: ByteArray? = null
     ): PickupPublishResult {
         if (_state.value.busy || !_state.value.approved) return PickupPublishResult.Handled
         val publishedAt = System.currentTimeMillis()
@@ -254,7 +255,8 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
         }
         val draft = ListingDraft(
             title.trim(), description.trim(), category, addressId, times.startMillis, times.endMillis,
-            pickupInstructions = pickupInstructions.trim().takeIf(String::isNotEmpty)
+            pickupInstructions = pickupInstructions.trim().takeIf(String::isNotEmpty),
+            photoJpeg = photoJpeg
         )
         val error = when {
             draft.title.length !in 1..100 -> "Enter a food name between 1 and 100 characters."

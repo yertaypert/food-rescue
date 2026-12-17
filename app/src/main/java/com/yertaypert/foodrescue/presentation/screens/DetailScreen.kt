@@ -7,18 +7,14 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -48,34 +44,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.components.ListingPhoto
 import com.yertaypert.foodrescue.data.local.SampleData
-import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.presentation.AccountAccess
 import com.yertaypert.foodrescue.presentation.components.AuthChoiceDialog
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.components.InfoTile
 import com.yertaypert.foodrescue.presentation.components.containerColor
-import com.yertaypert.foodrescue.presentation.components.contentColor
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 import com.yertaypert.foodrescue.presentation.util.distanceFrom
-
-private fun Listing.endsInText(): String =
-    if (minutesLeft < 60) "Ends in $minutesLeft min"
-    else "Ends in ${minutesLeft / 60} h"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -213,36 +200,7 @@ fun DetailScreen(
                         .padding(innerPadding)
                         .verticalScroll(rememberScrollState())
                 ) {
-                // Hero
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp)
-                        .background(heroColor)
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_food_hero),
-                        contentDescription = "${listing.category.label} listing: ${listing.title}",
-                        modifier = Modifier.align(Alignment.Center).size(96.dp),
-                        colorFilter = ColorFilter.tint(listing.category.contentColor())
-                    )
-                    Surface(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(Spacing.md),
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.tertiaryContainer
-                    ) {
-                        Text(
-                            text = listing.endsInText(),
-                            modifier = Modifier.padding(
-                                horizontal = Spacing.sm,
-                                vertical = Spacing.xs
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
-                        )
-                    }
-                }
-
+                ListingPhoto(listing, ratio = 4f / 3f)
                 Column(
                     modifier = Modifier.padding(Spacing.md),
                     verticalArrangement = Arrangement.spacedBy(Spacing.md)

@@ -33,16 +33,16 @@ fun ListingCard(
     onFavouriteClick: () -> Unit = {}
 ) {
     OutlinedCard(modifier = modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        ListingPhoto(listing)
         Row(
             modifier = Modifier.padding(Spacing.md),
             horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            CategoryIcon(category = listing.category)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = listing.title,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -54,13 +54,14 @@ fun ListingCard(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                Text(
+                    text = listing.proximityLabel,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                text = listing.proximityLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
             IconButton(onClick = onFavouriteClick) {
                 Icon(
                     imageVector = if (isFavourite) Icons.Filled.Favorite

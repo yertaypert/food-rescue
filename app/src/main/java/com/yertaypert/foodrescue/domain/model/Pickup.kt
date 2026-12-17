@@ -19,7 +19,8 @@ data class ListingDraft(
     val addressId: String,
     val pickupStartMillis: Long,
     val pickupEndMillis: Long,
-    val pickupInstructions: String? = null
+    val pickupInstructions: String? = null,
+    val photoJpeg: ByteArray? = null
 )
 
 data class PickupAddress(val address: String, val pin: LocationData? = null)

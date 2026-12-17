@@ -20,7 +20,8 @@ data class Listing(
     val pickupEndMillis: Long = Long.MAX_VALUE,
     val status: ListingStatus = ListingStatus.Available,
     val activeReservationId: String? = null,
-    val publicPickupAddress: String? = null
+    val publicPickupAddress: String? = null,
+    val hasPhoto: Boolean = false
 ) {
     val formattedDistance: String
         get() = distanceKm?.let { String.format(Locale.US, "%.1f km", it) } ?: area

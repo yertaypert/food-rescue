@@ -21,6 +21,16 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 - View loading, empty, and retry states in the feed.
 - Receive Firebase Cloud Messaging notifications. Firebase Analytics records screen views and successful reservations.
 
+### Food photos
+
+In **My Listings → New listing**, tap **Add photo** to take a picture or choose one from the gallery. Preview, replace or remove it before publishing. Photos are public and stay accessible by listing ID after pickup or expiry. Keep people and private details out of the frame.
+
+Feed uses wide photo cards and a compact **Ending soon** strip. Listing Detail shows a taller crop. A category illustration fills the same space while the image loads or when no image is available.
+
+The app rotates and re-encodes the image on the device as a JPEG up to 1,024 pixels on the long edge and 150 KiB. It writes the photo and listing together. A photo adds one Firestore write and one document read per uncached fetch. Monitor the [Spark quotas](https://firebase.google.com/docs/firestore/quotas) and remove obsolete demo photos manually from `listingPhotos` as needed. No Cloud Storage bucket or billing upgrade is required.
+
+For a new project, deploy `firestore.rules` and `firestore.indexes.json` before publishing photos. Run `firebase deploy --only firestore:rules,firestore:indexes` to include the single-field exemption for `listingPhotos.jpeg`.
+
 ### Profile and settings
 
 Tap the person icon on Feed to open **Profile**. Guests see sign-in. The profile menu links to your pickups or listings, your inbox with its unread count, and Settings. Log out asks for confirmation.

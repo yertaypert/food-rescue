@@ -1,5 +1,8 @@
 package com.yertaypert.foodrescue
 
+import androidx.compose.runtime.CompositionLocalProvider
+import com.yertaypert.foodrescue.presentation.components.ListingPhotoLoader
+import com.yertaypert.foodrescue.presentation.components.LocalPhotoLoader
 import android.content.Intent
 import android.os.Bundle
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -32,6 +35,7 @@ import dagger.hilt.android.AndroidEntryPoint
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var appearanceRepository: AppearanceRepository
+    @Inject lateinit var photos: ListingPhotoLoader
     private val notificationTarget = mutableStateOf<NotificationTarget?>(null)
 
     override fun onNewIntent(intent: Intent) {
@@ -68,7 +72,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
             FoodRescueTheme(darkTheme = dark) {
-                AppNavHost(notificationTarget.value) { notificationTarget.value = null }
+                CompositionLocalProvider(LocalPhotoLoader provides photos) {
+                    AppNavHost(notificationTarget.value) { notificationTarget.value = null }
+                }
             }
         }
     }

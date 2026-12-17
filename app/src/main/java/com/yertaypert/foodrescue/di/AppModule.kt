@@ -26,6 +26,8 @@ import com.yertaypert.foodrescue.domain.repository.NotificationRepository
 import com.yertaypert.foodrescue.data.repository.FirestoreNotificationRepository
 import com.yertaypert.foodrescue.data.repository.LocalAppearanceRepository
 import com.yertaypert.foodrescue.domain.repository.AppearanceRepository
+import com.yertaypert.foodrescue.data.repository.FirestorePhotoRepository
+import com.yertaypert.foodrescue.domain.repository.PhotoRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -35,6 +37,10 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class AppModule {
+    @Binds
+    @Singleton
+    abstract fun bindPhotos(impl: FirestorePhotoRepository): PhotoRepository
+
     @Binds @Singleton
     abstract fun bindAppearance(impl: LocalAppearanceRepository): AppearanceRepository
 

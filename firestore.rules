@@ -59,8 +59,10 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'ownerId', 'giverName', 'title', 'description', 'category', 'area',
           'latitudeCell', 'longitudeCell', 'pickupStart', 'pickupEnd', 'status', 'activeReservationId',
-          'publicPickupAddress'
+          'publicPickupAddress', 'hasPhoto'
         ])
+        && (!('hasPhoto' in data) || (data.hasPhoto == true
+          && existsAfter(/databases/$(database)/documents/listingPhotos/$(id))))
         && data.ownerId == request.auth.uid
         && exists(approval)
         && data.giverName == get(approval).data.businessName
@@ -179,6 +181,17 @@ service cloud.firestore {
           || (resource.data.status == 'Available' && request.time < resource.data.pickupEnd
             && resource.data.ownerId == request.auth.uid
             && request.resource.data.status == 'Withdrawn' && request.resource.data.activeReservationId == ''));
+    }
+
+    match /listingPhotos/{id} {
+      allow get: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['jpeg'])
+        && request.resource.data.jpeg is bytes
+        && request.resource.data.jpeg.size() > 0 && request.resource.data.jpeg.size() <= 153600
+        && !exists(listingPath(id))
+        && getAfter(listingPath(id)).data.ownerId == request.auth.uid
+        && getAfter(listingPath(id)).data.hasPhoto == true;
     }
 
     match /pickupAddresses/{id} {

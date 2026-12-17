@@ -1,6 +1,8 @@
 package com.yertaypert.foodrescue.data.repository
 
 import com.google.firebase.Timestamp
+import com.google.firebase.firestore.Blob
+import com.yertaypert.foodrescue.domain.repository.MAX_PHOTO_BYTES
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
@@ -124,7 +126,7 @@ class ListingRepositoryImpl @Inject constructor(
         firestore.runTransaction { transaction ->
             val location = transaction.get(pickupLocations(uid).document(draft.addressId)).toPickupAddress()?.pin
                 ?: throw InvalidPickupAddressException()
-            transaction.set(listing, mapOf(
+            val fields = mutableMapOf<String, Any>(
                 "ownerId" to uid,
                 "giverName" to giverName,
                 "title" to draft.title,
@@ -138,7 +140,14 @@ class ListingRepositoryImpl @Inject constructor(
                 "pickupEnd" to Timestamp(Date(draft.pickupEndMillis)),
                 "status" to ListingStatus.Available.name,
                 "activeReservationId" to ""
-            ))
+            )
+            if (draft.photoJpeg != null) fields["hasPhoto"] = true
+            transaction.set(listing, fields)
+            draft.photoJpeg?.let { jpeg ->
+                require(jpeg.size in 1..MAX_PHOTO_BYTES)
+                transaction.set(firestore.collection("listingPhotos").document(listing.id),
+                    mapOf("jpeg" to Blob.fromBytes(jpeg)))
+            }
             transaction.set(pickups.document(listing.id), location.toAddressFields())
             draft.pickupInstructions?.let { instructions ->
                 transaction.set(pickupInstructions.document(listing.id), mapOf("text" to instructions))
@@ -322,7 +331,8 @@ class ListingRepositoryImpl @Inject constructor(
             pickupEndMillis = end,
             status = ListingStatus.valueOf(requiredString("status")),
             activeReservationId = getString("activeReservationId")?.takeIf(String::isNotEmpty),
-            publicPickupAddress = getString("publicPickupAddress")
+            publicPickupAddress = getString("publicPickupAddress"),
+            hasPhoto = get("hasPhoto") == true
         ).atTime(System.currentTimeMillis())
     }
 

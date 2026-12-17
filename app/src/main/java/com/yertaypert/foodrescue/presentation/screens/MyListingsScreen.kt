@@ -1,5 +1,16 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.result.contract.ActivityResultContracts.TakePicture
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -75,6 +86,40 @@ fun MyListingsRoute(
 @Composable
 fun NewListingRoute(userId: String, onBack: () -> Unit, viewModel: MyListingsViewModel) {
     TrackScreenView("new_listing")
+    val photos = hiltViewModel<PhotoDraftViewModel>(key = userId)
+    val photo by photos.state.collectAsStateWithLifecycle()
+    val camera = rememberLauncherForActivityResult(TakePicture(), photos::cameraResult)
+    val gallery = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
+        if (uri != null) photos.select(uri)
+    }
+    var showSources by rememberSaveable { mutableStateOf(false) }
+    if (showSources) {
+        AlertDialog(
+            onDismissRequest = { showSources = false },
+            title = { Text("Food photo") },
+            text = {
+                Column {
+                    TextButton(onClick = {
+                        showSources = false
+                        try {
+                            camera.launch(photos.cameraUri())
+                        } catch (_: Exception) {
+                            photos.unavailable()
+                        }
+                    }) { Text("Take photo") }
+                    TextButton(onClick = {
+                        showSources = false
+                        try {
+                            gallery.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                        } catch (_: Exception) {
+                            photos.unavailable()
+                        }
+                    }) { Text("Choose from gallery") }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showSources = false }) { Text("Cancel") } }
+        )
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showAddresses by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -90,7 +135,8 @@ fun NewListingRoute(userId: String, onBack: () -> Unit, viewModel: MyListingsVie
         }
     }
     PickupScaffold("New listing", onBack) { padding ->
-        ListingForm(state, selected, onChooseAddress = { showAddresses = true },
+        ListingForm(state, selected, photo, onChoosePhoto = { showSources = true },
+            onRemovePhoto = photos::remove, onChooseAddress = { showAddresses = true },
             onPublish = viewModel::publish, onPickupChange = viewModel::clearExpiredPickupError,
             modifier = Modifier.padding(padding))
     }
@@ -314,8 +360,11 @@ private fun ConfirmPickupDialog(
 private fun ListingForm(
     state: MyListingsUiState,
     address: SavedAddress?,
+    photo: PhotoDraft,
+    onChoosePhoto: () -> Unit,
+    onRemovePhoto: () -> Unit,
     onChooseAddress: () -> Unit,
-    onPublish: (String, String, Category, String, LocalDateTime?, LocalDateTime, String) -> PickupPublishResult,
+    onPublish: (String, String, Category, String, LocalDateTime?, LocalDateTime, String, ByteArray?) -> PickupPublishResult,
     onPickupChange: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -335,6 +384,29 @@ private fun ListingForm(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text("Food photo (optional)", style = MaterialTheme.typography.titleSmall)
+                    Text("Anyone can see this photo. Show only the food.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    photo.preview?.let {
+                        Image(it.asImageBitmap(), "Food photo preview",
+                            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium),
+                            contentScale = ContentScale.Crop)
+                    }
+                    if (photo.processing) {
+                        Text("Preparing photo…")
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            OutlinedButton(onClick = onChoosePhoto, enabled = enabled) {
+                                Text(if (photo.preview == null) "Add photo" else "Replace photo")
+                            }
+                            if (photo.preview != null) {
+                                TextButton(onClick = onRemovePhoto, enabled = enabled) { Text("Remove") }
+                            }
+                        }
+                    }
+                    photo.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
                 OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), enabled = enabled,
                     label = { Text("Food name") }, singleLine = true)
                 OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), enabled = enabled,
@@ -382,11 +454,11 @@ private fun ListingForm(
                 )
                 state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!state.approved) Text("This account is no longer approved to publish.")
-                Button(enabled = enabled && address != null && pickup != null && !instructionsTooLong, onClick = {
+                Button(enabled = enabled && !photo.processing && address != null && pickup != null && !instructionsTooLong, onClick = {
                     val window = pickup
                     if (address != null && window != null) {
                         val result = onPublish(
-                            title, description, category, address.id, window.start, window.end, pickupInstructions
+                            title, description, category, address.id, window.start, window.end, pickupInstructions, photo.jpeg
                         )
                         if (result == PickupPublishResult.DeadlineExpired) pickup = null
                     }

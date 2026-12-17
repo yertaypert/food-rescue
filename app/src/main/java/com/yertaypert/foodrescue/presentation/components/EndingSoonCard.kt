@@ -1,20 +1,13 @@
 package com.yertaypert.foodrescue.presentation.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.text.style.TextOverflow
@@ -23,7 +16,6 @@ import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.data.local.SampleData
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
-import com.yertaypert.foodrescue.presentation.util.pickupDurationLabel
 
 @Composable
 fun EndingSoonCard(
@@ -31,39 +23,8 @@ fun EndingSoonCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val urgent = listing.minutesLeft < 10
     OutlinedCard(modifier = modifier.width(180.dp).clickable(onClick = onClick)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(96.dp)
-                .background(
-                    if (urgent) MaterialTheme.colorScheme.errorContainer
-                    else listing.category.containerColor()
-                )
-        ) {
-            Surface(
-                modifier = Modifier.align(Alignment.TopStart).padding(Spacing.sm),
-                shape = MaterialTheme.shapes.small,
-                color = if (urgent) MaterialTheme.colorScheme.error
-                else MaterialTheme.colorScheme.tertiaryContainer
-            ) {
-                Text(
-                    text = pickupDurationLabel(listing.minutesLeft),
-                    modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (urgent) MaterialTheme.colorScheme.onError
-                    else MaterialTheme.colorScheme.onTertiaryContainer
-                )
-            }
-            Icon(
-                imageVector = listing.category.icon,
-                contentDescription = null,
-                modifier = Modifier.align(Alignment.Center),
-                tint = if (urgent) MaterialTheme.colorScheme.onErrorContainer
-                else listing.category.contentColor()
-            )
-        }
+        ListingPhoto(listing, compact = true)
         Column(modifier = Modifier.padding(Spacing.sm)) {
             Text(
                 text = listing.title,
@@ -73,12 +34,14 @@ fun EndingSoonCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = "${listing.giverName} · ${listing.proximityLabel}",
+                text = listing.giverName,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            Text(listing.proximityLabel, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

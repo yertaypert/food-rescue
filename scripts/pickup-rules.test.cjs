@@ -4,7 +4,7 @@ const { resolve } = require('node:path');
 const { test, before, after, beforeEach } = require('node:test');
 const { initializeTestEnvironment, assertFails, assertSucceeds } = require('@firebase/rules-unit-testing');
 const {
-    collection, deleteDoc, doc, getDocFromServer, getDocsFromServer, query, runTransaction, serverTimestamp,
+    Bytes, collection, deleteDoc, doc, getDocFromServer, getDocsFromServer, query, runTransaction, serverTimestamp,
     setDoc, Timestamp, updateDoc, where, writeBatch,
 } = require('firebase/firestore');
 
@@ -49,13 +49,14 @@ function listing(overrides = {}) {
     };
 }
 
-function publish(db, id, data = listing(), address = { address: '82 Abay Avenue' }, instructions) {
+function publish(db, id, data = listing(), address = { address: '82 Abay Avenue' }, instructions, photo) {
     const batch = writeBatch(db);
     batch.set(doc(db, 'listings', id), data);
     batch.set(doc(db, 'pickupAddresses', id), address);
     if (instructions !== undefined) {
         batch.set(doc(db, 'listingPickupInstructions', id), { text: instructions });
     }
+    if (photo !== undefined) batch.set(doc(db, 'listingPhotos', id), photo);
     return batch.commit();
 }
 
@@ -471,4 +472,37 @@ test('profile edits preserve account type, private fields and public storefront 
     await assertFails(deleteDoc(approval));
     assert.equal((await getDocFromServer(approval)).get('businessName'), 'Golden Crumb');
     await assertFails(setDoc(doc(buyer, 'pilotBusinesses/buyer'), { businessName: 'New shop' }));
+});
+
+test('photo is public by ID, immutable and survives reservation changes', async () => {
+    const donor = client('donor');
+    const guest = env.unauthenticatedContext().firestore();
+    const data = { jpeg: Bytes.fromUint8Array(new Uint8Array(153600)) };
+    await assertSucceeds(publish(donor, 'food', listing({hasPhoto: true}), undefined, 'Counter', data));
+    const photo = doc(donor, 'listingPhotos/food');
+    const snap = await assertSucceeds(getDocFromServer(doc(guest, 'listingPhotos/food')));
+    assert.equal(snap.get('jpeg').toUint8Array().length, 153600);
+    await assertFails(getDocsFromServer(collection(guest, 'listingPhotos')));
+    await assertFails(updateDoc(photo, {jpeg: Bytes.fromBase64String('YQ==')}));
+    await assertFails(deleteDoc(photo));
+    await assertFails(updateDoc(doc(donor, 'listings/food'), {hasPhoto: false}));
+    const buyer = client('buyer');
+    await assertSucceeds(reserve(buyer, 'buyer', 'food', first));
+    await assertSucceeds(finish(buyer, 'food', first, true));
+});
+
+test('only an approved publisher can attach bounded bytes during creation', async () => {
+    const donor = client('donor');
+    const data = listing({hasPhoto: true});
+    const photo = {jpeg: Bytes.fromBase64String('YQ==')};
+    await assertFails(setDoc(doc(donor, 'listingPhotos/orphan'), photo));
+    await assertFails(publish(client('buyer'), 'food', data, undefined, undefined, photo));
+    await assertFails(publish(donor, 'food', listing(), undefined, undefined, photo));
+    for (const invalid of [undefined, {jpeg: 'text'}, {...photo, extra: true},
+        {jpeg: Bytes.fromUint8Array(new Uint8Array(0))},
+        {jpeg: Bytes.fromUint8Array(new Uint8Array(153601))}]) {
+        await assertFails(publish(donor, 'food', data, undefined, undefined, invalid));
+    }
+    await assertSucceeds(publish(donor, 'food'));
+    await assertFails(setDoc(doc(donor, 'listingPhotos/food'), photo));
 });
