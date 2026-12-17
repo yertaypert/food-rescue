@@ -7,6 +7,7 @@ import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingDraft
+import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.domain.repository.InvalidPickupAddressException
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
@@ -235,7 +236,8 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
         category: Category,
         addressId: String,
         start: LocalDateTime?,
-        end: LocalDateTime
+        end: LocalDateTime,
+        pickupInstructions: String
     ): PickupPublishResult {
         if (_state.value.busy || !_state.value.approved) return PickupPublishResult.Handled
         val publishedAt = System.currentTimeMillis()
@@ -251,12 +253,15 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
             is PickupPublishTimes.Valid -> result
         }
         val draft = ListingDraft(
-            title.trim(), description.trim(), category, addressId, times.startMillis, times.endMillis
+            title.trim(), description.trim(), category, addressId, times.startMillis, times.endMillis,
+            pickupInstructions = pickupInstructions.trim().takeIf(String::isNotEmpty)
         )
         val error = when {
             draft.title.length !in 1..100 -> "Enter a food name between 1 and 100 characters."
             draft.description.length !in 1..1000 -> "Enter a description between 1 and 1,000 characters."
             addressId.isBlank() -> "Choose a pickup address."
+            (draft.pickupInstructions?.length ?: 0) > MAX_PICKUP_INSTRUCTIONS_LENGTH ->
+                "Keep pickup instructions to $MAX_PICKUP_INSTRUCTIONS_LENGTH characters or fewer."
             draft.pickupStartMillis >= draft.pickupEndMillis -> "Pickup must end after it starts."
             else -> null
         }

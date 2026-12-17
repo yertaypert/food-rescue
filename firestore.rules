@@ -180,6 +180,14 @@ service cloud.firestore {
         && !exists(listingPath(id)) && getAfter(listingPath(id)).data.ownerId == request.auth.uid;
     }
 
+    match /listingPickupInstructions/{id} {
+      allow get: if signedIn() && canReserve();
+      allow create: if signedIn() && request.resource.data.keys().hasOnly(['text'])
+        && request.resource.data.text is string && request.resource.data.text.size() <= 300
+        && request.resource.data.text.matches('(?s).*[^\\s].*')
+        && !exists(listingPath(id)) && getAfter(listingPath(id)).data.ownerId == request.auth.uid;
+    }
+
     match /pickupCodes/{id} {
       function activeClaimant() {
         let reservation = get(reservationPath(id)).data;

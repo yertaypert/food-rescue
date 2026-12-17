@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,6 +87,7 @@ fun DetailScreen(
     onDismissAuthDialog: () -> Unit,
     onRetry: () -> Unit,
     onOpenInMaps: (String) -> Unit,
+    onRetryPickupInstructions: () -> Unit,
     modifier: Modifier = Modifier,
     onRegisterUser: () -> Unit = {},
     onRegisterGiver: () -> Unit = {},
@@ -303,6 +305,23 @@ fun DetailScreen(
                         }
                     }
 
+                    if (state.pickupInstructions != null || state.pickupInstructionsError) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                            Text("Pickup instructions", style = MaterialTheme.typography.titleMedium)
+                            state.pickupInstructions?.let {
+                                Text(
+                                    it,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (state.pickupInstructionsError) {
+                                Text("Could not load pickup instructions.", color = MaterialTheme.colorScheme.error)
+                                TextButton(onClick = onRetryPickupInstructions) { Text("Try again") }
+                            }
+                        }
+                    }
+
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text(
                             text = "Description",
@@ -363,6 +382,7 @@ fun DetailScreen(
 fun DetailRoute(
     feedViewModel: FeedViewModel,
     access: AccountAccess,
+    userId: String?,
     onRetryAccess: () -> Unit,
     onBack: () -> Unit,
     onRegisterUser: () -> Unit,
@@ -384,9 +404,15 @@ fun DetailRoute(
     }
     val location by feedViewModel.location.collectAsStateWithLifecycle()
     val detailState by viewModel.uiState.collectAsStateWithLifecycle()
+    val pickupInstructions by viewModel.pickupInstructions.collectAsStateWithLifecycle()
+    val seekerId = userId.takeIf { access == AccountAccess.Regular && detailState is DetailUiState.Success }
+    LaunchedEffect(seekerId) { viewModel.loadPickupInstructions(seekerId) }
+    val seekerInstructions = pickupInstructions.takeIf { seekerId != null && it.userId == seekerId }
     val uiState = when (val state = detailState) {
         is DetailUiState.Success -> state.copy(
-            listing = state.listing.copy(distanceKm = state.listing.distanceFrom(location.activeLocation))
+            listing = state.listing.copy(distanceKm = state.listing.distanceFrom(location.activeLocation)),
+            pickupInstructions = seekerInstructions?.text,
+            pickupInstructionsError = seekerInstructions?.loadFailed == true
         )
         else -> state
     }
@@ -399,6 +425,7 @@ fun DetailRoute(
         },
         onDismissAuthDialog = viewModel::onAuthDialogDismiss,
         onRetry = viewModel::onRetry,
+        onRetryPickupInstructions = { viewModel.loadPickupInstructions(seekerId) },
         onOpenInMaps = { address ->
             val uri = Uri.parse("geo:0,0?q=${Uri.encode(address)}")
             try {
@@ -449,7 +476,8 @@ private fun DetailPreviewContent(uiState: DetailUiState) {
             onClaimClick = {},
             onDismissAuthDialog = {},
             onRetry = {},
-            onOpenInMaps = {}
+            onOpenInMaps = {},
+            onRetryPickupInstructions = {}
         )
     }
 }
@@ -458,7 +486,10 @@ private fun DetailPreviewContent(uiState: DetailUiState) {
 @Composable
 private fun DetailScreenPreview() {
     DetailPreviewContent(
-        DetailUiState.Success(SampleData.listings.first().copy(publicPickupAddress = "82 Abay Avenue, Almaty"))
+        DetailUiState.Success(
+            listing = SampleData.listings.first().copy(publicPickupAddress = "82 Abay Avenue, Almaty"),
+            pickupInstructions = "Ask at the counter."
+        )
     )
 }
 

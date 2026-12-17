@@ -46,6 +46,7 @@ class ListingRepositoryImpl @Inject constructor(
 ) : ListingRepository {
     private val listings = firestore.collection("listings")
     private val pickups = firestore.collection("pickupAddresses")
+    private val pickupInstructions = firestore.collection("listingPickupInstructions")
     private val reservations = firestore.collection("reservations")
     private val pickupCodes = firestore.collection("pickupCodes")
     private val pickupAttempts = firestore.collection("pickupAttempts")
@@ -131,6 +132,9 @@ class ListingRepositoryImpl @Inject constructor(
                 "activeReservationId" to ""
             ))
             transaction.set(pickups.document(listing.id), location.toAddressFields())
+            draft.pickupInstructions?.let { instructions ->
+                transaction.set(pickupInstructions.document(listing.id), mapOf("text" to instructions))
+            }
         }.await()
     }
 
@@ -269,6 +273,9 @@ class ListingRepositoryImpl @Inject constructor(
 
     override suspend fun getPickupAddress(listingId: String): PickupAddress =
         checkNotNull(pickups.document(listingId).get(Source.SERVER).await().toPickupAddress())
+
+    override suspend fun getPickupInstructions(listingId: String): String? =
+        pickupInstructions.document(listingId).get(Source.SERVER).await().getString("text")
 
     private fun LocationData.toAddressFields() = mapOf(
         "address" to displayName, "latitude" to latitude, "longitude" to longitude

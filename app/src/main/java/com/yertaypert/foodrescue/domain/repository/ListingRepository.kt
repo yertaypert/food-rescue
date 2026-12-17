@@ -24,6 +24,7 @@ interface ListingRepository {
     suspend fun confirmPickup(listing: Listing, code: String): PickupConfirmation
     suspend fun withdraw(listingId: String)
     suspend fun getPickupAddress(listingId: String): PickupAddress
+    suspend fun getPickupInstructions(listingId: String): String?
 }
 
 class ListingUnavailableException : Exception()

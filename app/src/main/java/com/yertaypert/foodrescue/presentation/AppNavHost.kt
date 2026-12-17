@@ -152,6 +152,7 @@ fun AppNavHost() {
                 DetailRoute(
                     feedViewModel = feedViewModel,
                     access = session.access,
+                    userId = session.uid,
                     onRetryAccess = sessionViewModel::retryAccountAccess,
                     onActivity = {
                         if (isBusiness) navController.navigate(Routes.EXISTING_PICKUPS)

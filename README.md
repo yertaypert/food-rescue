@@ -12,6 +12,7 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 
 - Browse active Firestore listings, see what is ending soon, and filter by category.
 - Open a listing to see its description, pickup window, and storefront address. Guests and signed-in users can tap **Open in Maps** to look up the public address before reserving. Older listings show the pickup area, with the exact address available in **Activity** after reservation.
+- Givers can add optional pickup instructions when publishing. Signed-in seekers can read them on Listing Detail before reserving.
 - Reserve a listing with a regular account. **Activity** shows the exact address for an active reservation, can open the saved pickup pin when available, and keeps a history of completed, cancelled, and expired pickups. **Pickup details** shows the six-digit code to share with the giver at handoff.
 - Post a free, single-portion listing from **My Listings** with an approved business account. Withdraw an available listing or enter the seeker’s code to confirm a handoff during the pickup window. The regular account then sees **Picked up** in Activity.
 - Favourite listings for the current app session.

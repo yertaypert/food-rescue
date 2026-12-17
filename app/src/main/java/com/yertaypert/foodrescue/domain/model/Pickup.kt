@@ -10,13 +10,16 @@ enum class ReservationStatus(val label: String) {
     Reserved("Reserved"), PickedUp("Picked up"), Cancelled("Cancelled"), Expired("Expired")
 }
 
+const val MAX_PICKUP_INSTRUCTIONS_LENGTH = 300
+
 data class ListingDraft(
     val title: String,
     val description: String,
     val category: Category,
     val addressId: String,
     val pickupStartMillis: Long,
-    val pickupEndMillis: Long
+    val pickupEndMillis: Long,
+    val pickupInstructions: String? = null
 )
 
 data class PickupAddress(val address: String, val pin: LocationData? = null)

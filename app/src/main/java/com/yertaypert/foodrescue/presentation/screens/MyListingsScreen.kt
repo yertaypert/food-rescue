@@ -33,6 +33,7 @@ import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingStatus
+import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.presentation.components.CategorySelector
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
 import com.yertaypert.foodrescue.presentation.components.PickupWindowEditor
@@ -303,17 +304,19 @@ private fun ListingForm(
     state: MyListingsUiState,
     address: SavedAddress?,
     onChooseAddress: () -> Unit,
-    onPublish: (String, String, Category, String, LocalDateTime?, LocalDateTime) -> PickupPublishResult,
+    onPublish: (String, String, Category, String, LocalDateTime?, LocalDateTime, String) -> PickupPublishResult,
     onPickupChange: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var title by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
+    var pickupInstructions by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf(Category.Bakery) }
     var pickup by rememberSaveable {
         mutableStateOf<PickupWindowSelection?>(defaultPickupWindow(LocalDateTime.now()))
     }
     val enabled = !state.busy && state.approved
+    val instructionsTooLong = pickupInstructions.trim().length > MAX_PICKUP_INSTRUCTIONS_LENGTH
     LazyColumn(
         modifier = modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(Spacing.md),
@@ -340,6 +343,25 @@ private fun ListingForm(
                         Text(if (address == null) "Choose pickup address" else "Change pickup address")
                     }
                 }
+                OutlinedTextField(
+                    value = pickupInstructions,
+                    onValueChange = { pickupInstructions = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = enabled,
+                    label = { Text("Pickup instructions (optional)") },
+                    placeholder = { Text("Ask at the counter") },
+                    supportingText = {
+                        Text(
+                            if (instructionsTooLong) {
+                                "Keep pickup instructions to $MAX_PICKUP_INSTRUCTIONS_LENGTH characters or fewer."
+                            } else {
+                                "Signed-in seekers can read this before reserving."
+                            }
+                        )
+                    },
+                    isError = instructionsTooLong,
+                    maxLines = 4
+                )
                 PickupWindowEditor(
                     pickup, Instant.ofEpochMilli(state.now).atZone(ZoneId.systemDefault()).toLocalDateTime(),
                     enabled, onChange = {
@@ -349,10 +371,12 @@ private fun ListingForm(
                 )
                 state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!state.approved) Text("This account is no longer approved to publish.")
-                Button(enabled = enabled && address != null && pickup != null, onClick = {
+                Button(enabled = enabled && address != null && pickup != null && !instructionsTooLong, onClick = {
                     val window = pickup
                     if (address != null && window != null) {
-                        val result = onPublish(title, description, category, address.id, window.start, window.end)
+                        val result = onPublish(
+                            title, description, category, address.id, window.start, window.end, pickupInstructions
+                        )
                         if (result == PickupPublishResult.DeadlineExpired) pickup = null
                     }
                 }) {

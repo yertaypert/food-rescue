@@ -49,10 +49,13 @@ function listing(overrides = {}) {
     };
 }
 
-function publish(db, id, data = listing(), address = { address: '82 Abay Avenue' }) {
+function publish(db, id, data = listing(), address = { address: '82 Abay Avenue' }, instructions) {
     const batch = writeBatch(db);
     batch.set(doc(db, 'listings', id), data);
     batch.set(doc(db, 'pickupAddresses', id), address);
+    if (instructions !== undefined) {
+        batch.set(doc(db, 'listingPickupInstructions', id), { text: instructions });
+    }
     return batch.commit();
 }
 
@@ -155,6 +158,46 @@ test('a public pickup address must match the private snapshot and cannot change'
     const storefront = doc(donor, 'listings/storefront');
     await assertFails(updateDoc(storefront, { status: 'Withdrawn', publicPickupAddress: '10 Abay Avenue' }));
     await assertSucceeds(updateDoc(storefront, { status: 'Withdrawn' }));
+});
+
+test('seekers can read pickup instructions before reserving and guests only see public listing data', async () => {
+    const donor = client('donor');
+    const buyer = client('buyer');
+    const guest = env.unauthenticatedContext().firestore();
+    const text = 'Ask at the counter.\nUse the front entrance.';
+    const data = listing({ publicPickupAddress: '82 Abay Avenue' });
+    await assertSucceeds(publish(donor, 'with-note', data, undefined, text));
+    await assertSucceeds(publish(donor, 'without-note', data));
+
+    const guestListing = await assertSucceeds(getDocFromServer(doc(guest, 'listings/with-note')));
+    assert.equal(guestListing.get('publicPickupAddress'), '82 Abay Avenue');
+    assert.equal(guestListing.get('pickupInstructions'), undefined);
+    const collectionPath = 'listingPickupInstructions';
+    for (const db of [guest, donor, client('unapproved-donor'), client('approved-with-user-profile'), client('outsider')]) {
+        await assertFails(getDocFromServer(doc(db, collectionPath, 'with-note')));
+    }
+    const instructions = await assertSucceeds(getDocFromServer(doc(buyer, collectionPath, 'with-note')));
+    assert.equal(instructions.get('text'), text);
+    const omitted = await assertSucceeds(getDocFromServer(doc(buyer, collectionPath, 'without-note')));
+    assert.equal(omitted.exists(), false);
+    await assertFails(getDocsFromServer(collection(buyer, collectionPath)));
+});
+
+test('pickup instructions are validated and can only be written with a new listing', async () => {
+    const donor = client('donor');
+    const buyer = client('buyer');
+    const instructionsRef = (db, id) => doc(db, 'listingPickupInstructions', id);
+    await assertSucceeds(publish(donor, 'with-note', listing(), undefined, 'А'.repeat(300)));
+    for (const [id, text] of [['too-long', 'А'.repeat(301)], ['blank', ' \n '], ['number', 12], ['null', null]]) {
+        await assertFails(publish(donor, id, listing(), undefined, text));
+    }
+    await assertFails(publish(donor, 'public-note', listing({ pickupInstructions: 'Ask at the counter.' })));
+    await assertFails(publish(buyer, 'unapproved-note', listing({ ownerId: 'buyer' }), undefined, 'Ask at the counter.'));
+    await assertFails(setDoc(instructionsRef(donor, 'no-listing'), { text: 'Ask at the counter.' }));
+    await assertSucceeds(publish(donor, 'existing-listing'));
+    await assertFails(setDoc(instructionsRef(donor, 'existing-listing'), { text: 'Late note.' }));
+    await assertFails(updateDoc(instructionsRef(donor, 'with-note'), { text: 'Changed note.' }));
+    await assertFails(deleteDoc(instructionsRef(donor, 'with-note')));
 });
 
 test('publishing requires an approved owner and an atomic private address', async () => {
