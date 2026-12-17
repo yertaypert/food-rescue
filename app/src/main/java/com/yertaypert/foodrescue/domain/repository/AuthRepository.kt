@@ -32,5 +32,7 @@ interface AuthRepository {
 
     suspend fun sendPasswordResetEmail(email: String): AuthResult
 
+    suspend fun updateDisplayName(uid: String, name: String)
+
     fun signOut()
 }

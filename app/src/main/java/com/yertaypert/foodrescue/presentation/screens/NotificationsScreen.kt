@@ -1,8 +1,5 @@
 package com.yertaypert.foodrescue.presentation.screens
 
-import android.app.NotificationManager
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -16,13 +13,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
-import com.yertaypert.foodrescue.data.notifications.NOTIFICATION_CHANNEL_ID
+import com.yertaypert.foodrescue.presentation.util.rememberNotificationSettings
 import com.yertaypert.foodrescue.domain.notifications.InboxNotification
 import com.yertaypert.foodrescue.domain.notifications.NotificationType
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
@@ -40,24 +34,9 @@ fun NotificationsRoute(
     onOpen: (String) -> Unit
 ) {
     TrackScreenView("notifications")
-    val context = LocalContext.current
-    val manager = context.getSystemService(NotificationManager::class.java)
-    var settings by remember { mutableStateOf<String?>(null) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        settings = when {
-            !manager.areNotificationsEnabled() -> Settings.ACTION_APP_NOTIFICATION_SETTINGS
-            manager.getNotificationChannel(NOTIFICATION_CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE ->
-                Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
-            else -> null
-        }
-    }
-    NotificationsScreen(state, settings != null, onBack, viewModel::retry,
-        onEnable = {
-            context.startActivity(Intent(settings).apply {
-                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                putExtra(Settings.EXTRA_CHANNEL_ID, NOTIFICATION_CHANNEL_ID)
-            })
-        },
+    val settings = rememberNotificationSettings()
+    NotificationsScreen(state, !settings.enabled, onBack, viewModel::retry,
+        onEnable = settings.open,
         onMarkAll = { viewModel.markRead(state) },
         onOpen = {
             viewModel.markRead(state, it)

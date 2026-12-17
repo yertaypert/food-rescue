@@ -2,7 +2,14 @@ package com.yertaypert.foodrescue
 
 import android.content.Intent
 import android.os.Bundle
-import android.util.Log
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yertaypert.foodrescue.domain.repository.Appearance
+import com.yertaypert.foodrescue.domain.repository.AppearanceRepository
+import javax.inject.Inject
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,6 +31,7 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    @Inject lateinit var appearanceRepository: AppearanceRepository
     private val notificationTarget = mutableStateOf<NotificationTarget?>(null)
 
     override fun onNewIntent(intent: Intent) {
@@ -47,7 +55,19 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleNotification(intent)
         enableEdgeToEdge()
         setContent {
-            FoodRescueTheme {
+            val appearance by appearanceRepository.appearance.collectAsStateWithLifecycle()
+            val dark = when (appearance) {
+                Appearance.System -> isSystemInDarkTheme()
+                Appearance.Light -> false
+                Appearance.Dark -> true
+            }
+            SideEffect {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            FoodRescueTheme(darkTheme = dark) {
                 AppNavHost(notificationTarget.value) { notificationTarget.value = null }
             }
         }

@@ -451,3 +451,24 @@ test('only the account owner can see and mark inbox entries read', async () => {
         await assertFails(setDoc(doc(db, path), mark));
     }
 });
+
+test('profile edits preserve account type, private fields and public storefront identity', async () => {
+    const buyer = client('buyer');
+    const donor = client('donor');
+    const profile = doc(buyer, 'users/buyer');
+    await updateDoc(profile, { email: 'buyer@example.com', fcmToken: 'test', createdAt: serverTimestamp() });
+    const original = (await getDocFromServer(profile)).data();
+    await assertSucceeds(updateDoc(profile, { displayName: 'New name' }));
+    assert.deepEqual((await getDocFromServer(profile)).data(), { ...original, displayName: 'New name' });
+    await assertFails(updateDoc(profile, { accountType: 'business' }));
+    await assertFails(updateDoc(doc(donor, 'users/buyer'), { displayName: 'Wrong account' }));
+    await assertFails(getDocFromServer(doc(buyer, 'users/donor')));
+    await assertSucceeds(updateDoc(doc(donor, 'users/donor'), {
+        businessType: 'Bakery', address: '82 Abay Avenue',
+    }));
+    const approval = doc(donor, 'pilotBusinesses/donor');
+    await assertFails(updateDoc(approval, { businessName: 'Renamed' }));
+    await assertFails(deleteDoc(approval));
+    assert.equal((await getDocFromServer(approval)).get('businessName'), 'Golden Crumb');
+    await assertFails(setDoc(doc(buyer, 'pilotBusinesses/buyer'), { businessName: 'New shop' }));
+});

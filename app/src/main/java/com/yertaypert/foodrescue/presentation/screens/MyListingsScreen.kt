@@ -102,7 +102,7 @@ fun NewListingRoute(userId: String, onBack: () -> Unit, viewModel: MyListingsVie
 }
 
 @Composable
-private fun BusinessAddressBook(
+internal fun BusinessAddressBook(
     userId: String,
     state: MyListingsUiState,
     viewModel: MyListingsViewModel,

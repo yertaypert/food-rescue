@@ -32,7 +32,8 @@ enum class AccountAccess {
 
 data class SessionState(
     val uid: String? = null,
-    val access: AccountAccess = AccountAccess.Loading
+    val access: AccountAccess = AccountAccess.Loading,
+    val approved: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -79,7 +80,7 @@ class SessionViewModel @Inject constructor(
                         role == AccountType.USER -> AccountAccess.Regular
                         else -> AccountAccess.MissingProfile
                     }
-                    SessionState(uid, access)
+                    SessionState(uid, access, approved)
                 }.onStart { emit(SessionState(uid)) }
                     .catch { error ->
                         Log.w("SessionViewModel", "Could not load account access", error)

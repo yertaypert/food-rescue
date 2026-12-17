@@ -112,7 +112,7 @@ fun BusinessSignUpScreen(
             )
 
             FormTextField(
-                label = "Pickup address",
+                label = "Registration address",
                 value = uiState.address,
                 onValueChange = onAddressChange,
                 placeholder = "14 Baker Street",

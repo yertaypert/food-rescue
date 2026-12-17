@@ -105,6 +105,11 @@ class FirebaseAuthRepositoryImpl @Inject constructor(
         }
     }
 
+    override suspend fun updateDisplayName(uid: String, name: String) {
+        val user = checkNotNull(firebaseAuth.currentUser?.takeIf { it.uid == uid })
+        user.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(name).build()).await()
+    }
+
     override fun signOut() {
         firebaseAuth.signOut()
     }

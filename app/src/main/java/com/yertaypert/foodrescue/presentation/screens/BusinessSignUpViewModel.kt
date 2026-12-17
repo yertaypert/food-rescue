@@ -67,7 +67,7 @@ class BusinessSignUpViewModel @Inject constructor(
             businessName,
             emptyMessage = "Enter your business name"
         )
-        val addressError = if (address.isBlank()) "Enter the pickup address" else null
+        val addressError = if (address.isBlank()) "Enter the registration address" else null
         val emailError = AuthValidation.emailError(email)
         val passwordError = AuthValidation.signUpPasswordError(state.password)
         if (businessNameError != null || addressError != null ||

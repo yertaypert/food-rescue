@@ -21,6 +21,15 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 - View loading, empty, and retry states in the feed.
 - Receive Firebase Cloud Messaging notifications. Firebase Analytics records screen views and successful reservations.
 
+### Profile and settings
+
+Tap the person icon on Feed to open **Profile**. Guests see sign-in. The profile menu links to your pickups or listings, your inbox with its unread count, and Settings. Log out asks for confirmation.
+
+- Tap the name or pencil to edit. Regular users can change their display name. Businesses can update their type and registration address. The listing name and approval remain administrator-managed.
+- **My addresses** manages the same device-wide saved locations as Feed. Approved businesses get **Pickup addresses** to manage storefronts. Changing the registration address leaves these locations unchanged.
+- **Settings → Appearance** offers System default, Light and Dark. The choice stays on the device across restarts and sign-outs.
+- **Settings → Notifications** shows whether Android allows alerts and opens Android settings. **Reset password** asks for confirmation before emailing the signed-in account.
+
 ### Location (proximity feature)
 
 The feed opens to **All Almaty** on first launch. Use the location selector to request approximate device location or save multiple Almaty addresses. Feed addresses stay on the phone and are available to guests and signed-in users.

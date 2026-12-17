@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -39,6 +40,9 @@ import com.yertaypert.foodrescue.presentation.screens.NotificationsRoute
 import com.yertaypert.foodrescue.presentation.screens.NotificationsViewModel
 import com.yertaypert.foodrescue.presentation.screens.NotificationsUiState
 import com.yertaypert.foodrescue.presentation.screens.ProfileRoute
+import com.yertaypert.foodrescue.presentation.screens.ProfileViewModel
+import com.yertaypert.foodrescue.presentation.screens.EditProfileRoute
+import com.yertaypert.foodrescue.presentation.screens.SettingsRoute
 import com.yertaypert.foodrescue.presentation.screens.SignUpRoute
 import com.yertaypert.foodrescue.presentation.util.rememberNotificationPermissionRequest
 
@@ -50,6 +54,8 @@ object Routes {
     const val SIGNUP_GIVER = "signup_giver"
     const val NOTIFICATIONS = "notifications"
     const val PROFILE = "profile"
+    const val EDIT_PROFILE = "edit_profile"
+    const val SETTINGS = "settings"
     const val CLAIMS = "claims"
     const val MY_LISTINGS = "my_listings"
     const val NEW_LISTING = "new_listing"
@@ -78,7 +84,7 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
     LaunchedEffect(session) { inbox.setAccount(session) }
     val history by inbox.state.collectAsStateWithLifecycle()
     val inboxState = history.takeIf { it.session == session } ?: NotificationsUiState(session)
-    val canOpenInbox = isBusiness || session.access == AccountAccess.Regular
+    val hasAccountRole = isBusiness || session.access == AccountAccess.Regular
 
     fun openTab(tab: String) {
         if (navController.currentDestination?.route == tab) return
@@ -117,8 +123,8 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
         val businessRoute = route in setOf(Routes.MY_LISTINGS, Routes.NEW_LISTING, Routes.EXISTING_PICKUPS)
         if ((businessRoute && !isBusiness) ||
             (route == Routes.CLAIMS && (session.uid == null || isBusiness)) ||
-            (route == Routes.PROFILE && session.uid == null) ||
-            (route == Routes.NOTIFICATIONS && !canOpenInbox)
+            (route in setOf(Routes.PROFILE, Routes.SETTINGS) && session.uid == null) ||
+            (route in setOf(Routes.NOTIFICATIONS, Routes.EDIT_PROFILE) && !hasAccountRole)
         ) {
             openTab(Routes.FEED)
         }
@@ -167,14 +173,14 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                         navController.navigate(destination)
                     },
                     accountId = session.uid,
-                    unreadCount = if (canOpenInbox) inboxState.unreadIds.size else null,
+                    unreadCount = if (hasAccountRole) inboxState.unreadIds.size else null,
                     onNotificationsClick = {
                         navController.navigate(Routes.NOTIFICATIONS) { launchSingleTop = true }
                     }
                 )
             }
             composable(Routes.NOTIFICATIONS) {
-                if (canOpenInbox) NotificationsRoute(inboxState, inbox,
+                if (hasAccountRole) NotificationsRoute(inboxState, inbox,
                     onBack = { navController.popBackStack() },
                     onOpen = { id ->
                         navController.navigate(if (isBusiness) Routes.MY_LISTINGS else Routes.CLAIMS)
@@ -234,11 +240,41 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                     onAccountCreated = ::onAuthenticated
                 )
             }
-            composable(Routes.PROFILE) {
-                if (session.uid != null) ProfileRoute(
-                    onBack = { navController.popBackStack() },
-                    onSignedOut = { openTab(Routes.FEED) }
-                )
+            composable(Routes.PROFILE) { profileEntry ->
+                val feedEntry = remember(profileEntry) { navController.getBackStackEntry(Routes.FEED) }
+                session.uid?.let { uid ->
+                    key(uid) {
+                        ProfileRoute(uid, isBusiness, session.approved,
+                            hasAccountRole = hasAccountRole,
+                            unreadCount = inboxState.unreadIds.size,
+                            feed = hiltViewModel(feedEntry),
+                            onBack = { navController.popBackStack() },
+                            onEdit = { navController.navigate(Routes.EDIT_PROFILE) { launchSingleTop = true } },
+                            onPickups = { navController.navigate(if (isBusiness) Routes.MY_LISTINGS else Routes.CLAIMS) },
+                            onInbox = { navController.navigate(Routes.NOTIFICATIONS) },
+                            onSettings = { navController.navigate(Routes.SETTINGS) },
+                            onSignedOut = { openTab(Routes.FEED) })
+                    }
+                }
+            }
+            composable(Routes.EDIT_PROFILE) { editor ->
+                val profileEntry = remember(editor) { navController.getBackStackEntry(Routes.PROFILE) }
+                session.uid?.let { uid ->
+                    if (hasAccountRole) key(uid, isBusiness, session.approved) {
+                        EditProfileRoute(
+                            profile = hiltViewModel<ProfileViewModel>(profileEntry, key = uid),
+                            viewModel = hiltViewModel(editor, key = "$uid:$isBusiness:${session.approved}"),
+                            business = isBusiness, approved = session.approved,
+                            onBack = { navController.popBackStack() })
+                    }
+                }
+            }
+            composable(Routes.SETTINGS) { settings ->
+                session.uid?.let { uid ->
+                    key(uid) {
+                        SettingsRoute(hiltViewModel(settings, key = uid)) { navController.popBackStack() }
+                    }
+                }
             }
             composable(Routes.MY_LISTINGS) { listingsEntry ->
                 if (isBusiness && session.uid != null) {
