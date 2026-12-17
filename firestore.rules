@@ -17,6 +17,28 @@ service cloud.firestore {
       return /databases/$(database)/documents/reservations/$(id);
     }
 
+    function pickupCodePath(id) {
+      return /databases/$(database)/documents/pickupCodes/$(id);
+    }
+
+    function pickupAttemptPath(id) {
+      return /databases/$(database)/documents/pickupAttempts/$(id);
+    }
+
+    function validPickupCode(code) {
+      return code is string && code.matches('[0-9]{6}');
+    }
+
+    function activeReservation(id, reservation, listing) {
+      return reservation.status == 'Reserved' && listing.status == 'Reserved'
+        && listing.activeReservationId == id && request.time < listing.pickupEnd;
+    }
+
+    function pickupCodeMatches(id) {
+      // Use the committed attempt, so a confirmation cannot bypass the attempt limit.
+      return get(pickupAttemptPath(id)).data.code == get(pickupCodePath(id)).data.code;
+    }
+
     function validText(value, maxLength) {
       return value is string && value.size() <= maxLength && value.matches('.*[^\\s].*');
     }
@@ -92,7 +114,8 @@ service cloud.firestore {
         && ((request.auth.uid == reservation.claimantId && next.status == 'Cancelled'
               && after.status == 'Available')
           || (request.auth.uid == before.ownerId && request.time >= before.pickupStart
-              && next.status == 'PickedUp' && after.status == 'PickedUp'))
+              && next.status == 'PickedUp' && after.status == 'PickedUp'
+              && pickupCodeMatches(before.activeReservationId)))
         && next.updatedAt == request.time;
     }
 
@@ -155,6 +178,52 @@ service cloud.firestore {
           || claimantCanReadAddress(get(listingPath(id)).data));
       allow create: if signedIn() && validAddress(request.resource.data)
         && !exists(listingPath(id)) && getAfter(listingPath(id)).data.ownerId == request.auth.uid;
+    }
+
+    match /pickupCodes/{id} {
+      function activeClaimant() {
+        let reservation = get(reservationPath(id)).data;
+        return request.auth.uid == reservation.claimantId
+          && activeReservation(id, reservation, get(listingPath(reservation.listingId)).data);
+      }
+
+      allow get: if signedIn() && activeClaimant();
+      allow create: if signedIn() && activeClaimant()
+        && request.resource.data.keys().hasOnly(['code'])
+        && validPickupCode(request.resource.data.code);
+    }
+
+    match /pickupAttempts/{id} {
+      function ownerCanSubmit() {
+        let reservation = get(reservationPath(id)).data;
+        let listing = get(listingPath(reservation.listingId)).data;
+        return request.auth.uid == reservation.ownerId && request.auth.uid == listing.ownerId
+          && activeReservation(id, reservation, listing) && request.time >= listing.pickupStart
+          && getAfter(listingPath(reservation.listingId)).data.activeReservationId == id;
+      }
+
+      function validAttempt() {
+        let next = request.resource.data;
+        return next.keys().hasOnly(['code', 'slot', 'submittedAt'])
+          && validPickupCode(next.code) && next.slot in ['0', '1', '2', '3', '4']
+          && next.submittedAt[next.slot] == request.time;
+      }
+
+      function advancesAttempt() {
+        let previous = resource.data;
+        let next = request.resource.data;
+        // Each slot can be used once per two minutes. Rotate through exactly five slots.
+        let slots = {'0': '1', '1': '2', '2': '3', '3': '4', '4': '0'};
+        return next.slot == slots[previous.slot]
+          && next.submittedAt.diff(previous.submittedAt).affectedKeys().hasOnly([next.slot])
+          && (!(next.slot in previous.submittedAt)
+            || request.time >= previous.submittedAt[next.slot] + duration.value(2, 'm'));
+      }
+
+      allow get: if signedIn() && get(reservationPath(id)).data.ownerId == request.auth.uid;
+      allow create: if signedIn() && ownerCanSubmit() && validAttempt()
+        && request.resource.data.slot == '0' && request.resource.data.submittedAt.keys().hasOnly(['0']);
+      allow update: if signedIn() && ownerCanSubmit() && validAttempt() && advancesAttempt();
     }
 
     match /reservations/{id} {

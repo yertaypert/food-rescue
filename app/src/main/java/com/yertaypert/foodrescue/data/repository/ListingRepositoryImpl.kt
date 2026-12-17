@@ -26,12 +26,14 @@ import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
 import com.yertaypert.foodrescue.domain.repository.PickupAddressBookAccessDeniedException
 import com.yertaypert.foodrescue.domain.repository.PickupAddressBookSnapshot
+import com.yertaypert.foodrescue.domain.repository.PickupConfirmation
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+import java.security.SecureRandom
 import java.util.Date
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -45,7 +47,10 @@ class ListingRepositoryImpl @Inject constructor(
     private val listings = firestore.collection("listings")
     private val pickups = firestore.collection("pickupAddresses")
     private val reservations = firestore.collection("reservations")
+    private val pickupCodes = firestore.collection("pickupCodes")
+    private val pickupAttempts = firestore.collection("pickupAttempts")
     private val approvals = firestore.collection("pilotBusinesses")
+    private val pickupCodeRandom = SecureRandom()
 
     override fun observeListings() =
         listings.whereEqualTo("status", ListingStatus.Available.name)
@@ -162,12 +167,72 @@ class ListingRepositoryImpl @Inject constructor(
         finishReservation(reservation.listingId, reservation.id, ReservationStatus.Cancelled)
     }
 
-    override suspend fun confirmPickup(listing: Listing) {
-        val reservationId = listing.activeReservationId ?: throw ListingUnavailableException()
-        finishReservation(listing.id, reservationId, ReservationStatus.PickedUp)
+    override suspend fun getPickupCode(reservation: Reservation): String {
+        val ref = pickupCodes.document(reservation.id)
+        val candidate = pickupCodeRandom.nextInt(1_000_000).toString().padStart(6, '0')
+        return firestore.runTransaction { transaction ->
+            val stored = transaction.get(ref)
+            if (stored.exists()) return@runTransaction stored.requiredString("code")
+            transaction.set(ref, mapOf("code" to candidate))
+            candidate
+        }.await()
     }
 
-    private suspend fun finishReservation(listingId: String, reservationId: String, result: ReservationStatus) {
+    override suspend fun confirmPickup(listing: Listing, code: String): PickupConfirmation {
+        require(code.length == 6 && code.all { it in '0'..'9' })
+        val reservationId = listing.activeReservationId ?: return PickupConfirmation.ReservationChanged
+        val attemptRef = pickupAttempts.document(reservationId)
+        try {
+            firestore.runTransaction { transaction ->
+                val previous = transaction.get(attemptRef)
+                if (previous.exists()) {
+                    val slot = (previous.requiredString("slot").toInt() + 1) % 5
+                    transaction.update(attemptRef, mapOf(
+                        "code" to code,
+                        "slot" to slot.toString(),
+                        "submittedAt.$slot" to FieldValue.serverTimestamp()
+                    ))
+                } else {
+                    transaction.set(attemptRef, mapOf(
+                        "code" to code,
+                        "slot" to "0",
+                        "submittedAt" to mapOf("0" to FieldValue.serverTimestamp())
+                    ))
+                }
+            }.await()
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+            return if (listingStillAcceptsPickup(listing.id, reservationId)) PickupConfirmation.AttemptLimit
+            else PickupConfirmation.ReservationChanged
+        }
+
+        return try {
+            finishReservation(listing.id, reservationId, ReservationStatus.PickedUp, code)
+            PickupConfirmation.Confirmed
+        } catch (_: ListingUnavailableException) {
+            PickupConfirmation.ReservationChanged
+        } catch (e: FirebaseFirestoreException) {
+            if (e.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) throw e
+            if (listingStillAcceptsPickup(listing.id, reservationId)) PickupConfirmation.IncorrectCode
+            else PickupConfirmation.ReservationChanged
+        }
+    }
+
+    private suspend fun listingStillAcceptsPickup(listingId: String, reservationId: String): Boolean {
+        val snapshot = listings.document(listingId).get(Source.SERVER).await()
+        if (!snapshot.exists()) return false
+        val listing = snapshot.toListing()
+        return listing.ownerId == auth.currentUser?.uid && listing.status == ListingStatus.Reserved &&
+            listing.activeReservationId == reservationId &&
+            System.currentTimeMillis() in listing.pickupStartMillis until listing.pickupEndMillis
+    }
+
+    private suspend fun finishReservation(
+        listingId: String,
+        reservationId: String,
+        result: ReservationStatus,
+        submittedCode: String? = null
+    ) {
         val listing = listings.document(listingId)
         val reservation = reservations.document(reservationId)
         firestore.runTransaction { transaction ->
@@ -175,6 +240,11 @@ class ListingRepositoryImpl @Inject constructor(
             val previousResult = transaction.get(reservation).requiredString("status")
             if (previousResult == result.name) return@runTransaction
             if (current.status != ListingStatus.Reserved || current.activeReservationId != reservationId) {
+                throw ListingUnavailableException()
+            }
+            if (submittedCode != null &&
+                transaction.get(pickupAttempts.document(reservationId)).getString("code") != submittedCode
+            ) {
                 throw ListingUnavailableException()
             }
             val nextStatus = if (result == ReservationStatus.Cancelled) ListingStatus.Available else ListingStatus.PickedUp

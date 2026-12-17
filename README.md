@@ -12,8 +12,8 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 
 - Browse active Firestore listings, see what is ending soon, and filter by category.
 - Open a listing to see its description, pickup window, and storefront address. Guests and signed-in users can tap **Open in Maps** to look up the public address before reserving. Older listings show the pickup area, with the exact address available in **Activity** after reservation.
-- Reserve a listing with a regular account. **Activity** shows the exact address for an active reservation, can open the saved pickup pin when available, and keeps a history of completed, cancelled, and expired pickups.
-- Post a free, single-portion listing from **My Listings** with an approved business account. Withdraw an available listing or confirm a handoff during the pickup window. The regular account then sees **Picked up** in Activity.
+- Reserve a listing with a regular account. **Activity** shows the exact address for an active reservation, can open the saved pickup pin when available, and keeps a history of completed, cancelled, and expired pickups. **Pickup details** shows the six-digit code to share with the giver at handoff.
+- Post a free, single-portion listing from **My Listings** with an approved business account. Withdraw an available listing or enter the seeker’s code to confirm a handoff during the pickup window. The regular account then sees **Picked up** in Activity.
 - Favourite listings for the current app session.
 - Sign up, log in, reset a password, or log out through Firebase Authentication. Firestore stores account profiles.
 - Sort available listings by approximate distance when location is available and by pickup deadline otherwise.
@@ -31,6 +31,16 @@ The feed opens to **All Almaty** on first launch. Use the location selector to r
 - Approved businesses can manage reusable **Pickup addresses** in **My Listings**. New listings display the selected storefront’s full address publicly. The address book stays private, and only the donor and active claimant can read the saved pickup pin. Deploy the updated `firestore.rules` before releasing an app build that publishes storefront addresses.
 
 The address feature uses the existing Firestore setup.
+
+### Verify a pickup handoff
+
+1. As an approved business, publish a test listing with a pickup window that includes the current time.
+2. As a regular user, reserve it and open **Activity → Pickup details**. Note the six-digit code. Close and reopen the dialog to check that the code stays the same.
+3. As the business, open **My Listings → Confirm pickup**. Enter an incorrect code and check that the listing stays reserved. Enter the correct code and check that the seeker sees **Picked up** in Activity.
+
+This uses the existing Firestore database on Firebase Spark. Publish the updated Firestore rules when updating both accounts to the new build. Older builds will need the update to confirm a pickup.
+
+For a local demo, start `firebase emulators:start --project demo-foodrescue --only auth,firestore` in one terminal. For an Android emulator, install with `./gradlew installDebug -PfoodRescueFirebaseEmulator=true`. To connect over ADB instead, forward ports 9099 and 8080 with `adb reverse` and add `-PfoodRescueFirebaseEmulatorHost=127.0.0.1` to the install command.
 
 ### Push notifications (FCM)
 

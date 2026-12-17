@@ -13,6 +13,7 @@ import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
 import com.yertaypert.foodrescue.domain.repository.PickupAddressBookAccessDeniedException
 import com.yertaypert.foodrescue.domain.repository.PickupAddressBookSnapshot
+import com.yertaypert.foodrescue.domain.repository.PickupConfirmation
 import com.yertaypert.foodrescue.presentation.util.pickupClock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -68,6 +69,11 @@ sealed interface ListingPickupAddressState {
     data object Unavailable : ListingPickupAddressState
 }
 
+data class PickupConfirmationFeedback(
+    val reservationId: String,
+    val error: String? = null
+)
+
 data class MyListingsUiState(
     val loading: Boolean = true,
     val loadError: Boolean = false,
@@ -78,6 +84,7 @@ data class MyListingsUiState(
     val published: Boolean = false,
     val hasExistingPickups: Boolean = false,
     val actionError: String? = null,
+    val pickupConfirmation: PickupConfirmationFeedback? = null,
     val addresses: List<SavedAddress> = emptyList(),
     val addressBookStatus: PickupAddressBookStatus = PickupAddressBookStatus.Loading,
     val addressBusy: Boolean = false,
@@ -274,8 +281,35 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
         repository.withdraw(listing.id)
     }
 
-    fun confirm(listing: Listing) = act("Could not confirm the pickup. Try again.") {
-        repository.confirmPickup(listing)
+    fun clearPickupConfirmation() {
+        _state.update { it.copy(pickupConfirmation = null) }
+    }
+
+    fun confirm(listing: Listing, code: String) {
+        val reservationId = listing.activeReservationId ?: return
+        if (_state.value.busy || code.length != 6 || code.any { it !in '0'..'9' }) return
+        _state.update { it.copy(busy = true, actionError = null, pickupConfirmation = null) }
+        viewModelScope.launch {
+            try {
+                val error = when (repository.confirmPickup(listing, code)) {
+                    PickupConfirmation.Confirmed -> null
+                    PickupConfirmation.IncorrectCode -> "Code didn’t match. Ask the seeker to check Pickup details."
+                    PickupConfirmation.AttemptLimit -> "Too many attempts. Wait up to two minutes and try again."
+                    PickupConfirmation.ReservationChanged -> "This reservation has changed. Check the listing status."
+                }
+                _state.update { it.copy(pickupConfirmation = PickupConfirmationFeedback(reservationId, error)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                _state.update {
+                    it.copy(pickupConfirmation = PickupConfirmationFeedback(
+                        reservationId, "Could not confirm the pickup. Try again."
+                    ))
+                }
+            } finally {
+                _state.update { it.copy(busy = false) }
+            }
+        }
     }
 
     private fun act(fallbackMessage: String, operation: suspend () -> Unit) {

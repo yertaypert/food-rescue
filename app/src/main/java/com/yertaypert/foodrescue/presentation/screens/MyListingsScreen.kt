@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -20,9 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,7 +61,8 @@ fun MyListingsRoute(
     var showAddresses by rememberSaveable { mutableStateOf(false) }
     MyListingsScreen(
         state, viewModel::retry, onNewListing, onExistingPickups,
-        viewModel::withdraw, viewModel::confirm, onAddresses = { showAddresses = true },
+        viewModel::withdraw, viewModel::confirm, viewModel::clearPickupConfirmation,
+        onAddresses = { showAddresses = true },
         onLoadListingPickupAddress = viewModel::loadListingPickupAddress
     )
     if (showAddresses && state.approved) BusinessAddressBook(userId, state, viewModel,
@@ -160,12 +164,13 @@ private fun MyListingsScreen(
     onNewListing: () -> Unit,
     onExistingPickups: () -> Unit,
     onWithdraw: (Listing) -> Unit,
-    onConfirm: (Listing) -> Unit,
+    onConfirm: (Listing, String) -> Unit,
+    onOpenConfirmation: () -> Unit,
     onAddresses: () -> Unit,
     onLoadListingPickupAddress: (listingId: String, retry: Boolean) -> Unit
 ) {
-    var pendingActionId by rememberSaveable { mutableStateOf<String?>(null) }
-    var withdrawing by rememberSaveable { mutableStateOf(false) }
+    var pendingWithdrawalId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingReservationId by rememberSaveable { mutableStateOf<String?>(null) }
     PickupScaffold("My Listings", onBack = null) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -202,16 +207,16 @@ private fun MyListingsScreen(
                             }
                             if (listing.isAvailable(state.now)) {
                                 TextButton(enabled = !state.busy, onClick = {
-                                    withdrawing = true
-                                    pendingActionId = listing.id
+                                    pendingWithdrawalId = listing.id
                                 }) { Text("Withdraw listing") }
                             }
-                            if (listing.status == ListingStatus.Reserved &&
-                                state.now in listing.pickupStartMillis until listing.pickupEndMillis
+                            val reservationId = listing.activeReservationId
+                            if (reservationId != null && listing.canConfirmPickup(state.now) &&
+                                state.pickupConfirmation?.let { it.reservationId == reservationId && it.error == null } != true
                             ) {
                                 Button(enabled = !state.busy, onClick = {
-                                    withdrawing = false
-                                    pendingActionId = listing.id
+                                    onOpenConfirmation()
+                                    pendingReservationId = reservationId
                                 }) { Text("Confirm pickup") }
                             }
                         }
@@ -220,24 +225,77 @@ private fun MyListingsScreen(
             }
         }
     }
-    val selected = state.listings.firstOrNull { it.id == pendingActionId }
-    if (selected != null) {
+    val withdrawal = state.listings.firstOrNull { it.id == pendingWithdrawalId && it.isAvailable(state.now) }
+    if (withdrawal != null) {
         AlertDialog(
-            onDismissRequest = { pendingActionId = null },
-            title = { Text(if (withdrawing) "Withdraw listing?" else "Confirm pickup?") },
-            text = {
-                Text(if (withdrawing) "${selected.title} will be removed from the feed."
-                    else "Confirm that you handed over ${selected.title}.")
-            },
+            onDismissRequest = { pendingWithdrawalId = null },
+            title = { Text("Withdraw listing?") },
+            text = { Text("${withdrawal.title} will be removed from the feed.") },
             confirmButton = {
                 TextButton(enabled = !state.busy, onClick = {
-                    pendingActionId = null
-                    if (withdrawing) onWithdraw(selected) else onConfirm(selected)
-                }) { Text(if (withdrawing) "Withdraw" else "Confirm") }
+                    pendingWithdrawalId = null
+                    onWithdraw(withdrawal)
+                }) { Text("Withdraw") }
             },
-            dismissButton = { TextButton(onClick = { pendingActionId = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { pendingWithdrawalId = null }) { Text("Cancel") } }
         )
     }
+
+    val reservationId = pendingReservationId
+    if (reservationId != null) {
+        val listing = state.listings.firstOrNull {
+            it.activeReservationId == reservationId && it.canConfirmPickup(state.now)
+        }
+        val feedback = state.pickupConfirmation?.takeIf { it.reservationId == reservationId }
+        val confirmed = feedback != null && feedback.error == null
+        if (listing != null && !confirmed) {
+            key(reservationId) {
+                ConfirmPickupDialog(state.busy, feedback?.error,
+                    onConfirm = { onConfirm(listing, it) },
+                    onDismiss = { pendingReservationId = null })
+            }
+        } else if (confirmed || !state.loading && !state.loadError) {
+            LaunchedEffect(reservationId) { pendingReservationId = null }
+        }
+    }
+}
+
+private fun Listing.canConfirmPickup(now: Long) =
+    status == ListingStatus.Reserved && now in pickupStartMillis until pickupEndMillis
+
+@Composable
+private fun ConfirmPickupDialog(
+    busy: Boolean,
+    error: String?,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var code by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text("Confirm pickup") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                Text("Enter the six-digit code from the seeker’s Pickup details.")
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.filter { digit -> digit in '0'..'9' }.take(6) },
+                    label = { Text("Pickup code") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(enabled = !busy && code.length == 6, onClick = { onConfirm(code) }) {
+                Text(if (busy) "Confirming…" else "Confirm")
+            }
+        },
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } }
+    )
 }
 
 @Composable
@@ -318,7 +376,7 @@ private fun MyListingsPreview() {
     FoodRescueTheme {
         MyListingsScreen(
             MyListingsUiState(loading = false, approved = true),
-            {}, {}, {}, {}, {}, {}, { _, _ -> }
+            {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> }
         )
     }
 }

@@ -20,7 +20,8 @@ interface ListingRepository {
     suspend fun publish(draft: ListingDraft)
     suspend fun reserve(listingId: String)
     suspend fun cancel(reservation: Reservation)
-    suspend fun confirmPickup(listing: Listing)
+    suspend fun getPickupCode(reservation: Reservation): String
+    suspend fun confirmPickup(listing: Listing, code: String): PickupConfirmation
     suspend fun withdraw(listingId: String)
     suspend fun getPickupAddress(listingId: String): PickupAddress
 }
@@ -28,6 +29,8 @@ interface ListingRepository {
 class ListingUnavailableException : Exception()
 class InvalidPickupAddressException : Exception()
 class PickupAddressBookAccessDeniedException : Exception()
+
+enum class PickupConfirmation { Confirmed, IncorrectCode, AttemptLimit, ReservationChanged }
 
 sealed interface PickupAddressBookSnapshot {
     data object Cached : PickupAddressBookSnapshot

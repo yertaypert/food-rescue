@@ -72,13 +72,40 @@ function reserve(db, claimedBy, id, reservationId) {
 
 function finish(db, id, reservationId, cancelled) {
     const batch = writeBatch(db);
+    finishInBatch(batch, db, id, reservationId, cancelled);
+    return batch.commit();
+}
+
+function finishInBatch(batch, db, id, reservationId, cancelled) {
     batch.update(doc(db, 'listings', id), {
         status: cancelled ? 'Available' : 'PickedUp', activeReservationId: '',
     });
     batch.update(doc(db, 'reservations', reservationId), {
         status: cancelled ? 'Cancelled' : 'PickedUp', updatedAt: serverTimestamp(),
     });
-    return batch.commit();
+}
+
+function getOrCreateCode(db, reservationId, code) {
+    const ref = doc(db, 'pickupCodes', reservationId);
+    return runTransaction(db, async (tx) => {
+        const previous = await tx.get(ref);
+        if (previous.exists()) return previous.get('code');
+        tx.set(ref, { code });
+        return code;
+    });
+}
+
+function submitCode(db, reservationId, code) {
+    const ref = doc(db, 'pickupAttempts', reservationId);
+    return runTransaction(db, async (tx) => {
+        const previous = await tx.get(ref);
+        if (previous.exists()) {
+            const slot = String((Number(previous.get('slot')) + 1) % 5);
+            tx.update(ref, { code, slot, [`submittedAt.${slot}`]: serverTimestamp() });
+        } else {
+            tx.set(ref, { code, slot: '0', submittedAt: { '0': serverTimestamp() } });
+        }
+    });
 }
 
 const first = 'AAAAAAAAAAAAAAAAAAAA';
@@ -178,11 +205,100 @@ test('one of two concurrent reservations wins and only the winner gets pickup de
         collection(winner, 'reservations'), where('claimantId', '==', winnerUid),
     )));
     assert.equal(activity.size, 1);
+    await getOrCreateCode(winner, reservationId, '012345');
+    await submitCode(donor, reservationId, '012345');
     await assertFails(finish(winner, 'food', reservationId, false));
     await assertFails(finish(loser, 'food', reservationId, true));
     await assertSucceeds(finish(donor, 'food', reservationId, false));
     assert.equal((await getDocFromServer(doc(winner, 'reservations', reservationId))).get('status'), 'PickedUp');
     await assertFails(getDocFromServer(doc(winner, 'pickupAddresses/food')));
+    await assertFails(getDocFromServer(doc(winner, 'pickupCodes', reservationId)));
+});
+
+test('only the active seeker can create and read a stable private code', async () => {
+    const donor = client('donor');
+    const buyer = client('buyer');
+    const guest = env.unauthenticatedContext().firestore();
+    const codeRef = (db) => doc(db, 'pickupCodes', first);
+    await publish(donor, 'food');
+    await assertFails(setDoc(codeRef(buyer), { code: '012345' }));
+    await reserve(buyer, 'buyer', 'food', first);
+    await assertFails(setDoc(codeRef(buyer), { code: 123456 }));
+    await assertFails(setDoc(codeRef(buyer), { code: '12345' }));
+    await assertFails(setDoc(codeRef(donor), { code: '012345' }));
+    const codes = await Promise.all([
+        getOrCreateCode(buyer, first, '012345'),
+        getOrCreateCode(client('buyer'), first, '067890'),
+    ]);
+    assert.equal(codes[0], codes[1]);
+    assert.equal((await getDocFromServer(codeRef(buyer))).get('code'), codes[0]);
+    for (const db of [guest, donor, client('buyer-b')]) {
+        await assertFails(getDocFromServer(codeRef(db)));
+    }
+    await assertFails(getDocsFromServer(collection(buyer, 'pickupCodes')));
+    await assertFails(updateDoc(codeRef(buyer), { code: '000000' }));
+    await assertFails(deleteDoc(codeRef(buyer)));
+    await assertFails(submitCode(client('other-donor'), first, codes[0]));
+    await assertFails(submitCode(buyer, first, codes[0]));
+});
+
+test('handoff requires a correct committed submission and keeps both records reserved on failure', async () => {
+    const donor = client('donor');
+    const buyer = client('buyer');
+    await publish(donor, 'food');
+    await reserve(buyer, 'buyer', 'food', first);
+    await getOrCreateCode(buyer, first, '012345');
+    await assertFails(finish(donor, 'food', first, false));
+
+    const attempt = doc(donor, 'pickupAttempts', first);
+    const combined = writeBatch(donor);
+    combined.set(attempt, { code: '012345', slot: '0', submittedAt: { '0': serverTimestamp() } });
+    finishInBatch(combined, donor, 'food', first, false);
+    await assertFails(combined.commit());
+    assert.equal((await getDocFromServer(attempt)).exists(), false);
+
+    await assertSucceeds(submitCode(donor, first, '111111'));
+    await assertFails(finish(donor, 'food', first, false));
+    assert.equal((await getDocFromServer(doc(donor, 'listings/food'))).get('status'), 'Reserved');
+    assert.equal((await getDocFromServer(doc(buyer, 'reservations', first))).get('status'), 'Reserved');
+
+    await assertSucceeds(submitCode(donor, first, '012345'));
+    await assertFails(updateDoc(doc(donor, 'reservations', first), { status: 'PickedUp', updatedAt: serverTimestamp() }));
+    await assertSucceeds(finish(donor, 'food', first, false));
+    assert.equal((await getDocFromServer(doc(donor, 'listings/food'))).get('activeReservationId'), '');
+    assert.equal((await getDocFromServer(doc(buyer, 'reservations', first))).get('status'), 'PickedUp');
+    await assertFails(submitCode(donor, first, '012345'));
+});
+
+test('the rolling attempt limit uses server time and survives concurrent submissions', async () => {
+    const donor = client('donor');
+    const buyer = client('buyer');
+    await publish(donor, 'food');
+    await reserve(buyer, 'buyer', 'food', first);
+    await getOrCreateCode(buyer, first, '012345');
+    const attempt = doc(donor, 'pickupAttempts', first);
+    for (let i = 0; i < 4; i++) {
+        await assertSucceeds(submitCode(donor, first, '111111'));
+    }
+    const concurrent = await Promise.allSettled([
+        submitCode(donor, first, '111111'),
+        submitCode(client('donor'), first, '111111'),
+    ]);
+    assert.equal(concurrent.filter((result) => result.status === 'fulfilled').length, 1);
+    await assertFails(updateDoc(attempt, { code: '012345' }));
+    await assertFails(updateDoc(attempt, {
+        code: '012345', slot: '0', 'submittedAt.0': Timestamp.fromMillis(Date.now() - 180_000),
+    }));
+    await assertFails(deleteDoc(attempt));
+    await assertFails(submitCode(donor, first, '012345'));
+    await assertFails(finish(donor, 'food', first, false));
+    await env.withSecurityRulesDisabled(async (context) => {
+        await updateDoc(doc(context.firestore(), 'pickupAttempts', first), {
+            'submittedAt.0': Timestamp.fromMillis(Date.now() - 121_000),
+        });
+    });
+    await assertSucceeds(submitCode(donor, first, '012345'));
+    await assertSucceeds(finish(donor, 'food', first, false));
 });
 
 test('cancellation preserves the attempt and reopens the listing for another person', async () => {
@@ -191,13 +307,22 @@ test('cancellation preserves the attempt and reopens the listing for another per
     const buyerB = client('buyer-b');
     await publish(donor, 'food');
     await reserve(buyerA, 'buyer-a', 'food', first);
+    await getOrCreateCode(buyerA, first, '012345');
+    await submitCode(donor, first, '012345');
     await assertFails(updateDoc(doc(donor, 'listings/food'), { status: 'Withdrawn', activeReservationId: '' }));
     await assertFails(updateDoc(doc(buyerA, 'reservations', first), { status: 'Cancelled', updatedAt: serverTimestamp() }));
     await assertSucceeds(finish(buyerA, 'food', first, true));
     await assertFails(getDocFromServer(doc(buyerA, 'pickupAddresses/food')));
+    await assertFails(getDocFromServer(doc(buyerA, 'pickupCodes', first)));
     await assertSucceeds(reserve(buyerB, 'buyer-b', 'food', second));
     assert.equal((await getDocFromServer(doc(buyerA, 'reservations', first))).get('status'), 'Cancelled');
     await assertFails(finish(buyerA, 'food', first, true));
+    await assertFails(finish(donor, 'food', first, false));
+    await getOrCreateCode(buyerB, second, '067890');
+    await submitCode(donor, second, '012345');
+    await assertFails(finish(donor, 'food', second, false));
+    await submitCode(donor, second, '067890');
+    await assertSucceeds(finish(donor, 'food', second, false));
 });
 
 test('pickup actions respect server time', async () => {
@@ -205,6 +330,8 @@ test('pickup actions respect server time', async () => {
     const buyer = client('buyer');
     await publish(donor, 'future', listing({ pickupStart: Timestamp.fromMillis(Date.now() + 120_000) }));
     await reserve(buyer, 'buyer', 'future', first);
+    await assertSucceeds(getOrCreateCode(buyer, first, '012345'));
+    await assertFails(submitCode(donor, first, '012345'));
     await assertFails(finish(donor, 'future', first, false));
 
     const expired = listing({
@@ -225,6 +352,8 @@ test('pickup actions respect server time', async () => {
     await assertFails(reserve(buyer, 'buyer', 'expired', second));
     await assertFails(finish(buyer, 'late', second, true));
     await assertFails(finish(donor, 'late', second, false));
+    await assertFails(getOrCreateCode(buyer, second, '012345'));
+    await assertFails(submitCode(donor, second, '012345'));
     await assertFails(getDocFromServer(doc(buyer, 'pickupAddresses/late')));
 });
 

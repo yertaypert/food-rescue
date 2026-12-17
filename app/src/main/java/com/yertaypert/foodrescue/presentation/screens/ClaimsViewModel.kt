@@ -25,10 +25,17 @@ data class ActivityUiState(
     val past: List<Reservation> = emptyList(),
     val addresses: Map<String, PickupAddress> = emptyMap(),
     val addressErrors: Set<String> = emptySet(),
+    val pickupCodes: Map<String, PickupCodeState> = emptyMap(),
     val cancellingId: String? = null,
     val cancellationErrorId: String? = null,
     val now: Long = System.currentTimeMillis()
 )
+
+sealed interface PickupCodeState {
+    data object Loading : PickupCodeState
+    data class Ready(val code: String) : PickupCodeState
+    data object Error : PickupCodeState
+}
 
 @HiltViewModel
 class ClaimsViewModel @Inject constructor(private val repository: ListingRepository) : ViewModel() {
@@ -36,6 +43,7 @@ class ClaimsViewModel @Inject constructor(private val repository: ListingReposit
     val uiState = _uiState.asStateFlow()
     private var observation: Job? = null
     private val addressRequests = mutableMapOf<String, Job>()
+    private val codeRequests = mutableMapOf<String, Job>()
 
     init {
         retry()
@@ -53,6 +61,7 @@ class ClaimsViewModel @Inject constructor(private val repository: ListingReposit
                 }.collect { (upcoming, past, now) ->
                     val activeIds = upcoming.mapTo(mutableSetOf()) { it.id }
                     (addressRequests.keys - activeIds).forEach { addressRequests.remove(it)?.cancel() }
+                    (codeRequests.keys - activeIds).forEach { codeRequests.remove(it)?.cancel() }
                     _uiState.update {
                         it.copy(
                             loading = false,
@@ -63,7 +72,8 @@ class ClaimsViewModel @Inject constructor(private val repository: ListingReposit
                                 else reservation.updatedAtMillis
                             },
                             addresses = it.addresses.filterKeys(activeIds::contains),
-                            addressErrors = it.addressErrors.intersect(activeIds)
+                            addressErrors = it.addressErrors.intersect(activeIds),
+                            pickupCodes = it.pickupCodes.filterKeys(activeIds::contains)
                         )
                     }
                     upcoming.forEach { reservation ->
@@ -112,6 +122,28 @@ class ClaimsViewModel @Inject constructor(private val repository: ListingReposit
                 _uiState.update { it.copy(cancellationErrorId = reservation.id) }
             } finally {
                 _uiState.update { it.copy(cancellingId = null) }
+            }
+        }
+    }
+
+    fun loadPickupCode(reservation: Reservation, retry: Boolean) {
+        val id = reservation.id
+        if (_uiState.value.upcoming.none { it.id == id } || codeRequests[id]?.isActive == true) return
+        val current = _uiState.value.pickupCodes[id]
+        if (current != null && !(retry && current == PickupCodeState.Error)) return
+        _uiState.update { it.copy(pickupCodes = it.pickupCodes + (id to PickupCodeState.Loading)) }
+        codeRequests[id] = viewModelScope.launch {
+            val result = try {
+                PickupCodeState.Ready(repository.getPickupCode(reservation))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                PickupCodeState.Error
+            }
+            _uiState.update {
+                if (it.upcoming.any { pickup -> pickup.id == id }) {
+                    it.copy(pickupCodes = it.pickupCodes + (id to result))
+                } else it
             }
         }
     }

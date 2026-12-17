@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -53,7 +54,7 @@ fun ClaimsRoute(
     TrackScreenView("claims")
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ActivityScreen(
-        state, onBrowse, viewModel::retry, viewModel::loadAddress, viewModel::cancel,
+        state, onBrowse, viewModel::retry, viewModel::loadAddress, viewModel::cancel, viewModel::loadPickupCode,
         title = if (onBack == null) "Activity" else "Existing pickups",
         onBack = onBack,
         showPickupCountdown = onBack == null
@@ -67,6 +68,7 @@ fun ActivityScreen(
     onRetry: () -> Unit,
     onRetryAddress: (Reservation) -> Unit,
     onCancel: (Reservation) -> Unit,
+    onLoadPickupCode: (Reservation, Boolean) -> Unit,
     title: String = "Activity",
     onBack: (() -> Unit)? = null,
     showPickupCountdown: Boolean = true
@@ -126,6 +128,9 @@ fun ActivityScreen(
     val selected = state.upcoming.firstOrNull { it.id == detailsId }
     if (selected != null) {
         val cancelling = state.cancellingId == selected.id
+        if (!confirmingCancellation) {
+            LaunchedEffect(selected.id) { onLoadPickupCode(selected, false) }
+        }
         AlertDialog(
             onDismissRequest = { if (!cancelling) detailsId = null },
             title = { Text(if (confirmingCancellation) "Cancel pickup?" else selected.title) },
@@ -137,6 +142,17 @@ fun ActivityScreen(
                         Text(selected.giverName)
                         Text(pickupWindowLabel(selected.pickupStartMillis, selected.pickupEndMillis))
                         state.addresses[selected.id]?.let { PickupAddressDetails(it) }
+                        when (val pickupCode = state.pickupCodes[selected.id]) {
+                            is PickupCodeState.Ready -> {
+                                Text("Pickup code")
+                                Text(pickupCode.code, style = MaterialTheme.typography.headlineMedium)
+                                Text("Show or tell this code to the giver when you collect the food.")
+                            }
+                            PickupCodeState.Error -> PickupError("Could not load your pickup code.") {
+                                onLoadPickupCode(selected, true)
+                            }
+                            PickupCodeState.Loading, null -> Text("Loading pickup code…")
+                        }
                     }
                     if (state.cancellationErrorId == selected.id) {
                         Text("Could not cancel. Try again.", color = MaterialTheme.colorScheme.error)
@@ -227,7 +243,7 @@ private fun ActivityPreview() {
                 addresses = mapOf("1" to PickupAddress("82 Abay Avenue")),
                 now = now
             ),
-            onBrowse = {}, onRetry = {}, onRetryAddress = {}, onCancel = {}
+            onBrowse = {}, onRetry = {}, onRetryAddress = {}, onCancel = {}, onLoadPickupCode = { _, _ -> }
         )
     }
 }
