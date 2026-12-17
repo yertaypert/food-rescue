@@ -14,33 +14,41 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
+import com.yertaypert.foodrescue.data.notifications.OPEN_LISTINGS
 import com.yertaypert.foodrescue.data.notifications.OPEN_PICKUPS
 import com.yertaypert.foodrescue.presentation.AppNavHost
+import com.yertaypert.foodrescue.presentation.NotificationTarget
+import com.yertaypert.foodrescue.presentation.Routes
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    private val pickupUid = mutableStateOf<String?>(null)
+    private val notificationTarget = mutableStateOf<NotificationTarget?>(null)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleReminder(intent)
+        handleNotification(intent)
     }
 
-    private fun handleReminder(intent: Intent) {
-        if (intent.action == OPEN_PICKUPS) pickupUid.value = intent.getStringExtra("uid")
+    private fun handleNotification(intent: Intent) {
+        val tab = when (intent.action) {
+            OPEN_PICKUPS -> Routes.CLAIMS
+            OPEN_LISTINGS -> Routes.MY_LISTINGS
+            else -> return
+        }
+        notificationTarget.value = NotificationTarget(intent.getStringExtra("uid") ?: return, tab)
     }
 
     private val tag = "MainActivity"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) handleReminder(intent)
+        if (savedInstanceState == null) handleNotification(intent)
         enableEdgeToEdge()
         setContent {
             FoodRescueTheme {
-                AppNavHost(pickupUid.value) { pickupUid.value = null }
+                AppNavHost(notificationTarget.value) { notificationTarget.value = null }
             }
         }
     }

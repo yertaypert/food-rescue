@@ -16,6 +16,8 @@ import androidx.core.content.ContextCompat
 import com.yertaypert.foodrescue.MainActivity
 import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.model.Reservation
+import com.yertaypert.foodrescue.domain.notifications.GiverChange
+import com.yertaypert.foodrescue.domain.notifications.GiverListing
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -23,6 +25,7 @@ import java.time.format.DateTimeFormatter
 const val NOTIFICATION_CHANNEL_ID = "food_rescue_updates"
 
 internal const val REMINDER_ID = 1
+internal const val OPEN_LISTINGS = "com.yertaypert.foodrescue.OPEN_LISTINGS"
 internal const val OPEN_PICKUPS = "com.yertaypert.foodrescue.OPEN_PICKUPS"
 private const val CHANNEL_NAME = "Food Rescue updates"
 private const val CHANNEL_DESCRIPTION = "Pickup reminders and food rescue updates"
@@ -52,10 +55,23 @@ object NotificationHelper {
             reminderKey(uid, reservation.id), reservation.pickupEndMillis, uid)
     }
 
+    internal fun showGiverChange(
+        context: Context, uid: String, key: String, listing: GiverListing, change: GiverChange
+    ) {
+        val time = Instant.ofEpochMilli(listing.deadline).atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("HH:mm"))
+        val (title, body) = when (change) {
+            GiverChange.Reserved -> "New reservation" to "Someone reserved ${listing.title}. Pickup by $time."
+            GiverChange.Cancelled -> "Reservation cancelled" to "${listing.title} is available again."
+            else -> return
+        }
+        post(context, title, body, key, listing.deadline, uid, OPEN_LISTINGS)
+    }
+
     @SuppressLint("MissingPermission")
     private fun post(
         context: Context, title: String, body: String,
-        key: String? = null, deadline: Long = 0, uid: String? = null
+        key: String? = null, deadline: Long = 0, uid: String? = null, destination: String = OPEN_PICKUPS
     ) {
         if (!canPostNotifications(context)) return
 
@@ -63,7 +79,7 @@ object NotificationHelper {
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             if (key != null) {
-                action = OPEN_PICKUPS
+                action = destination
                 data = Uri.fromParts("pickup", key, null)
                 putExtra("uid", uid)
                 addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -90,7 +106,7 @@ object NotificationHelper {
                     val remaining = deadline - System.currentTimeMillis()
                     if (remaining <= 0) return
                     setTimeoutAfter(remaining)
-                    setOnlyAlertOnce(true)
+                    setOnlyAlertOnce(destination == OPEN_PICKUPS)
                 }
             }
             .build()

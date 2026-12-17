@@ -49,6 +49,14 @@ Each signed-in device that syncs a reservation before the reminder time schedule
 
 Allow notifications from the feed bell. Android may delay background work. The app waits for a fresh online reservation check and skips expired, cancelled, completed or signed-out pickups. No scheduled Firebase sender is required.
 
+### Giver reservation alerts
+
+Signed-in businesses receive **New reservation** when a seeker books a listing and **Reservation cancelled** when it becomes available again. Tap either alert to open **My Listings**. Alerts show the listing title and omit the seeker’s identity and pickup code.
+
+The first online sync records existing reservations silently. While the app is open, a Firestore listener watches the business’s reserved listings. In the background, WorkManager checks about every 15 minutes when connected. Android can delay checks. Only the latest observed change for each listing is reported, so a booking cancelled between checks can be missed. Sign-out clears the device’s giver alerts.
+
+This uses the existing Firestore database and notification permission. Background checks consume Firestore reads on the Spark plan. No Cloud Functions or new indexes are needed.
+
 ### Push notifications (FCM)
 
 The app registers with Firebase Cloud Messaging after sign-in. The registration token is stored as `fcmToken` on `users/{uid}` and is refreshed by `PushService` whenever FCM rotates it. On Android 13+ the notification permission is requested right after sign-in (or from the feed's bell icon), never at app launch.
@@ -81,7 +89,7 @@ Normal reports can take up to 24 hours.
 |---|---|---|
 | `INTERNET` | Connects to Firebase services | Granted automatically at install |
 | `ACCESS_COARSE_LOCATION` | Estimates pickup distances from the device | Requested when the user chooses **Use current location**. See [Location](#location-proximity-feature) |
-| `POST_NOTIFICATIONS` | Shows pickup reminders and push notifications | Runtime permission on Android 13+, requested after sign-in or from the feed's bell icon |
+| `POST_NOTIFICATIONS` | Shows pickup reminders, giver alerts and push notifications | Runtime permission on Android 13+, requested after sign-in or from the feed's bell icon |
 
 ## Tech stack
 

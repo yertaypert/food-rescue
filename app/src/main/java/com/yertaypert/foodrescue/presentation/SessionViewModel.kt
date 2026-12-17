@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yertaypert.foodrescue.domain.model.AccountType
+import com.yertaypert.foodrescue.domain.notifications.GiverAlerts
 import com.yertaypert.foodrescue.domain.notifications.PickupReminderScheduler
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
@@ -40,6 +41,7 @@ class SessionViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     profiles: UserProfileRepository,
     listings: ListingRepository,
+    private val giverAlerts: GiverAlerts,
     reminders: PickupReminderScheduler
 ) : ViewModel() {
     private val retry = MutableStateFlow(0)
@@ -86,6 +88,32 @@ class SessionViewModel @Inject constructor(
             }
         }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, SessionState())
+
+    private val foreground = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            combine(state, foreground) { session, active -> session to active }
+                .collectLatest { (session, active) ->
+                    if (session.access == AccountAccess.Loading) return@collectLatest
+                    val uid = session.uid.takeIf { session.access == AccountAccess.Business }
+                    while (true) {
+                        try {
+                            giverAlerts.setAccount(uid)
+                            if (uid != null && active) giverAlerts.listen(uid)
+                            break
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (error: Exception) {
+                            Log.w("SessionViewModel", "Retrying giver alerts", error)
+                            delay(30_000)
+                        }
+                    }
+                }
+        }
+    }
+
+    fun setForeground(active: Boolean) { foreground.value = active }
 
     fun isSignedIn(): Boolean = authRepository.currentUserId != null
 

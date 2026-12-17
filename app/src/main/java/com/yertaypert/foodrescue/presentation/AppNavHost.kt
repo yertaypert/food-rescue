@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -52,10 +53,16 @@ object Routes {
     fun detail(id: String) = "detail/$id"
 }
 
+data class NotificationTarget(val uid: String, val tab: String)
+
 @Composable
-fun AppNavHost(pickupUid: String?, onReminderHandled: () -> Unit) {
+fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
     val navController = rememberNavController()
     val sessionViewModel: SessionViewModel = hiltViewModel()
+    LifecycleStartEffect(sessionViewModel) {
+        sessionViewModel.setForeground(true)
+        onStopOrDispose { sessionViewModel.setForeground(false) }
+    }
     val session by sessionViewModel.state.collectAsStateWithLifecycle()
     val pushTokenViewModel: PushTokenViewModel = hiltViewModel()
     val requestNotificationPermission = rememberNotificationPermissionRequest()
@@ -83,12 +90,17 @@ fun AppNavHost(pickupUid: String?, onReminderHandled: () -> Unit) {
         if (!navController.popBackStack(Routes.DETAIL, inclusive = false)) openTab(Routes.FEED)
     }
 
-    LaunchedEffect(route, session, pickupUid) {
+    LaunchedEffect(route, session, target) {
         if (session.access == AccountAccess.Loading) return@LaunchedEffect
-        if (pickupUid != null) {
-            onReminderHandled()
-            if (session.uid == pickupUid && session.access == AccountAccess.Regular) {
-                openActivity()
+        if (target != null) {
+            onNotificationHandled()
+            val allowed = when (session.access) {
+                AccountAccess.Business -> Routes.MY_LISTINGS
+                AccountAccess.Regular -> Routes.CLAIMS
+                else -> null
+            }
+            if (session.uid == target.uid && target.tab == allowed) {
+                openTab(target.tab)
                 return@LaunchedEffect
             }
         }
