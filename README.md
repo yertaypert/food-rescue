@@ -43,6 +43,12 @@ This uses the existing Firestore database on Firebase Spark. Publish the updated
 
 For a local demo, start `firebase emulators:start --project demo-foodrescue --only auth,firestore` in one terminal. For an Android emulator, install with `./gradlew installDebug -PfoodRescueFirebaseEmulator=true`. To connect over ADB instead, forward ports 9099 and 8080 with `adb reverse` and add `-PfoodRescueFirebaseEmulatorHost=127.0.0.1` to the install command.
 
+### Pickup reminders
+
+Each signed-in device that syncs a reservation before the reminder time schedules one local notification. It targets 15 minutes before pickup ends, or the opening time for shorter windows. Late bookings skip the alert. Tap the reminder to open **Activity**.
+
+Allow notifications from the feed bell. Android may delay background work. The app waits for a fresh online reservation check and skips expired, cancelled, completed or signed-out pickups. No scheduled Firebase sender is required.
+
 ### Push notifications (FCM)
 
 The app registers with Firebase Cloud Messaging after sign-in. The registration token is stored as `fcmToken` on `users/{uid}` and is refreshed by `PushService` whenever FCM rotates it. On Android 13+ the notification permission is requested right after sign-in (or from the feed's bell icon), never at app launch.
@@ -75,7 +81,7 @@ Normal reports can take up to 24 hours.
 |---|---|---|
 | `INTERNET` | Connects to Firebase services | Granted automatically at install |
 | `ACCESS_COARSE_LOCATION` | Estimates pickup distances from the device | Requested when the user chooses **Use current location**. See [Location](#location-proximity-feature) |
-| `POST_NOTIFICATIONS` | Shows push notifications | Runtime permission on Android 13+, requested after sign-in or from the feed's bell icon |
+| `POST_NOTIFICATIONS` | Shows pickup reminders and push notifications | Runtime permission on Android 13+, requested after sign-in or from the feed's bell icon |
 
 ## Tech stack
 

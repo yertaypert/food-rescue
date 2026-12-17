@@ -53,7 +53,7 @@ object Routes {
 }
 
 @Composable
-fun AppNavHost() {
+fun AppNavHost(pickupUid: String?, onReminderHandled: () -> Unit) {
     val navController = rememberNavController()
     val sessionViewModel: SessionViewModel = hiltViewModel()
     val session by sessionViewModel.state.collectAsStateWithLifecycle()
@@ -83,8 +83,15 @@ fun AppNavHost() {
         if (!navController.popBackStack(Routes.DETAIL, inclusive = false)) openTab(Routes.FEED)
     }
 
-    LaunchedEffect(route, session) {
+    LaunchedEffect(route, session, pickupUid) {
         if (session.access == AccountAccess.Loading) return@LaunchedEffect
+        if (pickupUid != null) {
+            onReminderHandled()
+            if (session.uid == pickupUid && session.access == AccountAccess.Regular) {
+                openActivity()
+                return@LaunchedEffect
+            }
+        }
         val businessRoute = route in setOf(Routes.MY_LISTINGS, Routes.NEW_LISTING, Routes.EXISTING_PICKUPS)
         if ((businessRoute && !isBusiness) ||
             (route == Routes.CLAIMS && (session.uid == null || isBusiness)) ||

@@ -4,21 +4,26 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yertaypert.foodrescue.domain.model.AccountType
+import com.yertaypert.foodrescue.domain.notifications.PickupReminderScheduler
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.UserProfileRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import javax.inject.Inject
+import kotlinx.coroutines.launch
 
 enum class AccountAccess {
     Loading, Guest, Regular, Business, MissingProfile, Error
@@ -34,9 +39,32 @@ data class SessionState(
 class SessionViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     profiles: UserProfileRepository,
-    listings: ListingRepository
+    listings: ListingRepository,
+    reminders: PickupReminderScheduler
 ) : ViewModel() {
     private val retry = MutableStateFlow(0)
+
+    init {
+        viewModelScope.launch {
+            authRepository.observeUserId().collectLatest { uid ->
+                while (true) {
+                    try {
+                        reminders.onAccountChanged(uid)
+                        if (uid == null) break
+                        listings.observeReservations().collect { reservations ->
+                            if (authRepository.currentUserId == uid) reminders.reconcile(uid, reservations)
+                        }
+                        break
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: Exception) {
+                        Log.w("SessionViewModel", "Retrying reminder sync", error)
+                        delay(30_000)
+                    }
+                }
+            }
+        }
+    }
 
     val state = authRepository.observeUserId().flatMapLatest { uid ->
         if (uid == null) {

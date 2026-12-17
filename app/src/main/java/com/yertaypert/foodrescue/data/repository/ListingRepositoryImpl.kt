@@ -66,6 +66,11 @@ class ListingRepositoryImpl @Inject constructor(
     override fun observeReservations() = reservations.whereEqualTo("claimantId", userId()).snapshots()
         .map { snapshot -> snapshot.documents.map { it.toReservation() } }
 
+    override suspend fun getReservationForReminder(uid: String, id: String): Reservation? {
+        val snapshot = reservations.document(id).get(Source.SERVER).await()
+        return snapshot.takeIf { it.getString("claimantId") == uid }?.toReservation()
+    }
+
     override fun observePublishingApproval(userId: String?) = (userId ?: auth.currentUser?.uid)?.let { uid ->
         approvals.document(uid).snapshots().map { it.exists() }
     } ?: flowOf(false)
