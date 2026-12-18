@@ -40,6 +40,9 @@ class FeedViewModel @Inject constructor(
     private val _location = MutableStateFlow(FeedLocationUiState(locationPreferences.read()))
     val location: StateFlow<FeedLocationUiState> = _location.asStateFlow()
 
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
     private var allListings: List<Listing> = emptyList()
     private var accountId: String? = null
     private var selectedCategory: Category? = null
@@ -57,15 +60,22 @@ class FeedViewModel @Inject constructor(
     fun onAccountChanged(uid: String?) {
         if (accountId == uid) return
         accountId = uid
+        clearFilters()
+    }
+
+    fun clearFilters() {
         selectedCategory = null
+        onSearchQueryChange("")
+    }
+
+    fun onSearchQueryChange(query: String) {
+        _searchQuery.value = query
         refreshAvailableListings()
     }
 
     fun onCategorySelected(category: Category) {
         selectedCategory = if (selectedCategory == category) null else category
-        (_uiState.value as? FeedUiState.Success)?.let {
-            _uiState.value = successState()
-        }
+        refreshAvailableListings()
     }
 
     fun onRetry() = loadListings()
@@ -184,7 +194,8 @@ class FeedViewModel @Inject constructor(
         return availableAlmatyFeed(
             listings = allListings,
             now = System.currentTimeMillis(),
-            selectedCategory = selectedCategory
+            selectedCategory = selectedCategory,
+            searchQuery = _searchQuery.value
         ) { it.distanceFrom(origin) }
     }
 

@@ -46,16 +46,20 @@ internal fun availableAlmatyFeed(
     listings: List<Listing>,
     now: Long,
     selectedCategory: Category?,
+    searchQuery: String = "",
     distanceTo: (Listing) -> Double?
 ): FeedUiState.Success {
+    val query = searchQuery.trim()
     val byDeadline = listings.filter {
         isAlmatyCity(it.area) && it.isAvailable(now) &&
-            (selectedCategory == null || it.category == selectedCategory)
+            (selectedCategory == null || it.category == selectedCategory) &&
+            (query.isEmpty() || it.title.contains(query, ignoreCase = true) ||
+                it.giverName.contains(query, ignoreCase = true))
     }.map { it.atTime(now).copy(distanceKm = distanceTo(it)) }
         .sortedBy { it.pickupEndMillis }
     return FeedUiState.Success(
         listings = byDeadline.sortedBy { it.distanceKm ?: Double.MAX_VALUE },
-        endingSoon = byDeadline.take(5),
+        endingSoon = if (query.isEmpty()) byDeadline.take(5) else emptyList(),
         selectedCategory = selectedCategory
     )
 }

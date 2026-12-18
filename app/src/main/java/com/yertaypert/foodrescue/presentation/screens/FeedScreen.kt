@@ -60,6 +60,7 @@ import com.yertaypert.foodrescue.presentation.components.AddressPicker
 import com.yertaypert.foodrescue.presentation.components.CategoryChip
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.components.EndingSoonCard
+import com.yertaypert.foodrescue.presentation.components.FeedSearchBar
 import com.yertaypert.foodrescue.presentation.components.SectionHeader
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.data.local.SampleData
@@ -76,6 +77,9 @@ fun FeedScreen(
     onListingClick: (String) -> Unit,
     onProfileClick: () -> Unit,
     unreadCount: Int?,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
     onNotificationsClick: () -> Unit = {},
     location: FeedLocationUiState = FeedLocationUiState(),
@@ -83,6 +87,7 @@ fun FeedScreen(
     onUseDeviceLocation: () -> Unit = {},
     onLocationServicesClick: () -> Unit = {}
 ) {
+    val searching = searchQuery.isNotBlank()
     val selectedCategory = (uiState as? FeedUiState.Success)?.selectedCategory
 
     Scaffold(
@@ -124,6 +129,7 @@ fun FeedScreen(
             contentPadding = PaddingValues(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
+            item { FeedSearchBar(searchQuery, onSearchQueryChange) }
             when (location.deviceStatus) {
                 DeviceLocationStatus.Denied -> item(key = "location_banner") {
                     LocationBanner(
@@ -169,21 +175,39 @@ fun FeedScreen(
                 is FeedUiState.Error -> item { ErrorState(state.message, onRetry) }
                 is FeedUiState.Success -> if (state.listings.isEmpty()) {
                     item {
-                        EmptyState(
-                            title = "No listings right now",
-                            message = "Nothing matches here yet. Try another category or check back soon."
-                        )
-                    }
-                } else {
-                    item { SectionHeader(title = "Ending soon") }
-                    item {
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                            items(state.endingSoon, key = { it.id }) { listing ->
-                                EndingSoonCard(listing, onClick = { onListingClick(listing.id) })
+                        if (searching) {
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                EmptyState(
+                                    title = "No results found",
+                                    message = "We couldn’t find anything matching “${searchQuery.trim()}”."
+                                )
+                                TextButton(onClick = onClearFilters) {
+                                    Text(if (selectedCategory == null) "Clear search" else "Clear filters")
+                                }
                             }
+                        } else {
+                            EmptyState(
+                                title = "No listings right now",
+                                message = "Nothing matches here yet. Try another category or check back soon."
+                            )
                         }
                     }
-                    item { SectionHeader(title = if (location.activeLocation != null) "Closest pickups" else "Available pickups") }
+                } else {
+                    if (searching) {
+                        item { SectionHeader(title = "Search results (${state.listings.size})") }
+                    } else {
+                        item { SectionHeader(title = "Ending soon") }
+                        item {
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                                items(state.endingSoon, key = { it.id }) { listing ->
+                                    EndingSoonCard(listing, onClick = { onListingClick(listing.id) })
+                                }
+                            }
+                        }
+                        item {
+                            SectionHeader(title = if (location.activeLocation != null) "Closest pickups" else "Available pickups")
+                        }
+                    }
                     items(state.listings, key = { it.id }) { listing ->
                         ListingCard(
                             listing = listing,
@@ -208,6 +232,7 @@ fun FeedRoute(
 ) {
     TrackScreenView("feed")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
     val location by viewModel.location.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val activity = context as? ComponentActivity
@@ -270,6 +295,9 @@ fun FeedRoute(
     key(accountId) {
         FeedScreen(
             uiState = uiState,
+            searchQuery = searchQuery,
+            onSearchQueryChange = viewModel::onSearchQueryChange,
+            onClearFilters = viewModel::clearFilters,
             onCategorySelected = viewModel::onCategorySelected,
             onRetry = viewModel::onRetry,
             onListingClick = onListingClick,
@@ -374,9 +402,13 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
     }
 }
 
-private fun previewScreenState(state: FeedUiState): @Composable () -> Unit = {
+private fun previewScreenState(state: FeedUiState, query: String = ""): @Composable () -> Unit = {
     FoodRescueTheme {
-        FeedScreen(state, {}, {}, {}, {}, unreadCount = 3)
+        FeedScreen(
+            uiState = state, onCategorySelected = {}, onRetry = {}, onListingClick = {},
+            onProfileClick = {}, unreadCount = 3, searchQuery = query,
+            onSearchQueryChange = {}, onClearFilters = {}
+        )
     }
 }
 
@@ -407,3 +439,9 @@ private fun FeedEmptyPreview() = previewScreenState(
 @Preview(showBackground = true) @Composable
 private fun FeedErrorPreview() =
     previewScreenState(FeedUiState.Error("Could not load listings"))()
+
+@Preview(showBackground = true) @Composable
+private fun FeedSearchPreview() = previewScreenState(
+    FeedUiState.Success(listOf(SampleData.listings.first()), emptyList(), null),
+    query = "Golden"
+)()
