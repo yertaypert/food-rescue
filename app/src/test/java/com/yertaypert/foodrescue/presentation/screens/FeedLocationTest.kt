@@ -84,8 +84,8 @@ class FeedLocationTest {
             listing("expired", 99)
         )
         val distances = mapOf("near-later" to 1.0, "near-sooner" to 1.0, "farther" to 6.0)
-        val sorted = availableAlmatyFeed(listings, 100, null, emptySet()) { distances[it.id] }
-        val byDeadline = availableAlmatyFeed(listings, 100, null, emptySet()) { null }
+        val sorted = availableAlmatyFeed(listings, 100, null) { distances[it.id] }
+        val byDeadline = availableAlmatyFeed(listings, 100, null) { null }
         val deadlineOrder = listOf("unknown", "farther", "near-sooner", "near-later")
 
         assertEquals(listOf("near-sooner", "near-later", "farther", "unknown"), sorted.listings.map(Listing::id))

@@ -15,7 +15,6 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 - Givers can add optional pickup instructions when publishing. Signed-in seekers can read them on Listing Detail before reserving.
 - Reserve a listing with a regular account. **Activity** shows the exact address for an active reservation, can open the saved pickup pin when available, and keeps a history of completed, cancelled, and expired pickups. **Pickup details** shows the six-digit code to share with the giver at handoff.
 - Post a free, single-portion listing from **My Listings** with an approved business account. Withdraw an available listing or enter the seeker’s code to confirm a handoff during the pickup window. The regular account then sees **Picked up** in Activity.
-- Favourite listings for the current app session.
 - Sign up, log in, reset a password, or log out through Firebase Authentication. Firestore stores account profiles.
 - Sort available listings by approximate distance when location is available and by pickup deadline otherwise.
 - View loading, empty, and retry states in the feed.

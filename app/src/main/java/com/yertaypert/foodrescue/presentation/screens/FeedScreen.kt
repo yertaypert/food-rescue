@@ -76,7 +76,6 @@ import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 fun FeedScreen(
     uiState: FeedUiState,
     onCategorySelected: (Category) -> Unit,
-    onFavouriteClick: (String) -> Unit,
     onRetry: () -> Unit,
     onListingClick: (String) -> Unit,
     onProfileClick: () -> Unit,
@@ -192,8 +191,6 @@ fun FeedScreen(
                     items(state.listings, key = { it.id }) { listing ->
                         ListingCard(
                             listing = listing,
-                            isFavourite = listing.id in state.favouriteIds,
-                            onFavouriteClick = { onFavouriteClick(listing.id) },
                             onClick = { onListingClick(listing.id) }
                         )
                     }
@@ -278,7 +275,6 @@ fun FeedRoute(
         FeedScreen(
             uiState = uiState,
             onCategorySelected = viewModel::onCategorySelected,
-            onFavouriteClick = viewModel::onFavouriteClick,
             onRetry = viewModel::onRetry,
             onListingClick = onListingClick,
             onProfileClick = onProfileClick,
@@ -416,7 +412,7 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
 
 private fun previewScreenState(state: FeedUiState): @Composable () -> Unit = {
     FoodRescueTheme {
-        FeedScreen(state, {}, {}, {}, {}, {}, unreadCount = 3)
+        FeedScreen(state, {}, {}, {}, {}, unreadCount = 3)
     }
 }
 
@@ -430,8 +426,7 @@ private fun FeedContentPreview() {
         FeedUiState.Success(
             listings = l,
             endingSoon = l.sortedBy { it.minutesLeft }.take(5),
-            selectedCategory = null,
-            favouriteIds = emptySet()
+            selectedCategory = null
         )
     )()
 }
@@ -441,8 +436,7 @@ private fun FeedEmptyPreview() = previewScreenState(
     FeedUiState.Success(
         listings = emptyList(),
         endingSoon = emptyList(),
-        selectedCategory = null,
-        favouriteIds = emptySet()
+        selectedCategory = null
     )
 )()
 

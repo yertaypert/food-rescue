@@ -21,7 +21,7 @@ class InboxScreenTest {
     @Test fun guestAndSignedInBadge() {
         val count = mutableStateOf<Int?>(null)
         compose.setContent {
-            FoodRescueTheme { FeedScreen(FeedUiState.Loading, {}, {}, {}, {}, {}, unreadCount = count.value) }
+            FoodRescueTheme { FeedScreen(FeedUiState.Loading, {}, {}, {}, {}, unreadCount = count.value) }
         }
         compose.onNodeWithContentDescription("Notifications").assertDoesNotExist()
         compose.runOnIdle { count.value = 123 }

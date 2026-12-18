@@ -19,9 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Schedule
@@ -69,7 +67,6 @@ import com.yertaypert.foodrescue.presentation.util.distanceFrom
 fun DetailScreen(
     uiState: DetailUiState,
     onBack: () -> Unit,
-    onFavouriteClick: () -> Unit,
     onClaimClick: () -> Unit,
     onDismissAuthDialog: () -> Unit,
     onRetry: () -> Unit,
@@ -103,18 +100,6 @@ fun DetailScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    if (listing != null) {
-                        IconButton(onClick = onFavouriteClick) {
-                            Icon(
-                                imageVector = if (success?.isFavourite == true) Icons.Filled.Favorite
-                                else Icons.Outlined.FavoriteBorder,
-                                contentDescription = if (success?.isFavourite == true) "Remove from favourites"
-                                else "Add to favourites"
-                            )
-                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = heroColor)
@@ -377,7 +362,6 @@ fun DetailRoute(
     DetailScreen(
         uiState = uiState,
         onBack = onBack,
-        onFavouriteClick = viewModel::onFavouriteClick,
         onClaimClick = {
             if (access == AccountAccess.Guest || access == AccountAccess.Regular) viewModel.onClaimClick()
         },
@@ -430,7 +414,6 @@ private fun DetailPreviewContent(uiState: DetailUiState) {
         DetailScreen(
             uiState = uiState,
             onBack = {},
-            onFavouriteClick = {},
             onClaimClick = {},
             onDismissAuthDialog = {},
             onRetry = {},
@@ -455,7 +438,7 @@ private fun DetailScreenPreview() {
 @Composable
 private fun DetailScreenDarkPreview() {
     DetailPreviewContent(
-        DetailUiState.Success(SampleData.listings.first(), isFavourite = true)
+        DetailUiState.Success(SampleData.listings.first())
     )
 }
 

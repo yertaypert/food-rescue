@@ -7,7 +7,6 @@ import androidx.lifecycle.viewModelScope
 import com.yertaypert.foodrescue.domain.analytics.AnalyticsLogger
 import com.yertaypert.foodrescue.domain.model.ReservationStatus
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
-import com.yertaypert.foodrescue.domain.repository.FavouritesRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
 import com.yertaypert.foodrescue.presentation.util.pickupClock
@@ -27,7 +26,6 @@ private const val TAG = "DetailViewModel"
 class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val listingRepository: ListingRepository,
-    private val favouritesRepository: FavouritesRepository,
     private val authRepository: AuthRepository,
     private val analyticsLogger: AnalyticsLogger
 ) : ViewModel() {
@@ -51,8 +49,6 @@ class DetailViewModel @Inject constructor(
     }
 
     fun onRetry() = observeListing()
-
-    fun onFavouriteClick() = favouritesRepository.toggleFavourite(listingId)
 
     fun loadPickupInstructions(userId: String?) {
         pickupInstructionsRequest?.cancel()
@@ -117,9 +113,9 @@ class DetailViewModel @Inject constructor(
             try {
                 val reservations = if (uid == null) flowOf(emptyList()) else listingRepository.observeReservations()
                 combine(
-                    listingRepository.observeListing(listingId), favouritesRepository.favouriteIds,
+                    listingRepository.observeListing(listingId),
                     reservations, pickupClock()
-                ) { listing, favourites, mine, now ->
+                ) { listing, mine, now ->
                     if (listing == null) {
                         DetailUiState.NotFound
                     } else {
@@ -127,7 +123,6 @@ class DetailViewModel @Inject constructor(
                         current.copy(
                             listing = listing.atTime(now),
                             pickupWindowLabel = listing.detailPickupWindowLabel(now),
-                            isFavourite = listingId in favourites,
                             isClaimed = mine.any {
                                 it.listingId == listingId && it.id == listing.activeReservationId &&
                                     it.statusAt(now) == ReservationStatus.Reserved

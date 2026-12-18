@@ -13,8 +13,7 @@ sealed interface FeedUiState {
     data class Success(
         val listings: List<Listing>,                  // already filtered
         val endingSoon: List<Listing>,                // already sorted
-        val selectedCategory: Category?,
-        val favouriteIds: Set<String>
+        val selectedCategory: Category?
     ) : FeedUiState
 
     data class Error(val message: String) : FeedUiState
@@ -47,7 +46,6 @@ internal fun availableAlmatyFeed(
     listings: List<Listing>,
     now: Long,
     selectedCategory: Category?,
-    favouriteIds: Set<String>,
     distanceTo: (Listing) -> Double?
 ): FeedUiState.Success {
     val byDeadline = listings.filter {
@@ -58,7 +56,6 @@ internal fun availableAlmatyFeed(
     return FeedUiState.Success(
         listings = byDeadline.sortedBy { it.distanceKm ?: Double.MAX_VALUE },
         endingSoon = byDeadline.take(5),
-        selectedCategory = selectedCategory,
-        favouriteIds = favouriteIds
+        selectedCategory = selectedCategory
     )
 }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -23,6 +24,8 @@ import com.yertaypert.foodrescue.domain.repository.MAX_PHOTO_BYTES
 import com.yertaypert.foodrescue.domain.repository.PhotoRepository
 import com.yertaypert.foodrescue.presentation.components.ListingCard
 import com.yertaypert.foodrescue.presentation.components.ListingPhotoLoader
+import com.yertaypert.foodrescue.presentation.screens.DetailScreen
+import com.yertaypert.foodrescue.presentation.screens.DetailUiState
 import com.yertaypert.foodrescue.presentation.screens.preparePhoto
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import kotlinx.coroutines.async
@@ -119,6 +122,33 @@ class ListingPhotoTest {
         } finally {
             file.delete()
         }
+    }
+
+    @Test fun listingCardOpensDetailAndBackReturnsToCard() {
+        val listing = SampleData.listings.first()
+        val showDetail = mutableStateOf(false)
+        compose.setContent {
+            FoodRescueTheme {
+                if (showDetail.value) {
+                    DetailScreen(
+                        uiState = DetailUiState.Success(listing),
+                        onBack = { showDetail.value = false },
+                        onClaimClick = {},
+                        onDismissAuthDialog = {},
+                        onRetry = {},
+                        onOpenInMaps = {},
+                        onRetryPickupInstructions = {}
+                    )
+                } else {
+                    ListingCard(listing, onClick = { showDetail.value = true })
+                }
+            }
+        }
+        compose.onNodeWithText(listing.title).assertIsDisplayed().performClick()
+        compose.onAllNodesWithText(listing.title)[0].assertIsDisplayed()
+        compose.onNodeWithContentDescription("Back").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Back").assertDoesNotExist()
+        compose.onNodeWithText(listing.giverName).assertIsDisplayed()
     }
 
     @Test fun compactWidthAndFallbackInBothThemes() {

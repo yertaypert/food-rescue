@@ -7,7 +7,6 @@ import com.yertaypert.foodrescue.data.location.GeoapifyAddressSearch
 import com.yertaypert.foodrescue.data.location.LocalFeedLocationPreferences
 import com.yertaypert.foodrescue.data.notifications.FirestoreGiverAlerts
 import com.yertaypert.foodrescue.data.notifications.WorkPickupReminderScheduler
-import com.yertaypert.foodrescue.data.repository.FavouritesRepositoryImpl
 import com.yertaypert.foodrescue.data.repository.FirebasePushTokenRepositoryImpl
 import com.yertaypert.foodrescue.data.repository.FirestoreUserProfileRepositoryImpl
 import com.yertaypert.foodrescue.data.repository.ListingRepositoryImpl
@@ -18,7 +17,6 @@ import com.yertaypert.foodrescue.domain.location.FeedLocationPreferences
 import com.yertaypert.foodrescue.domain.location.LocationProvider
 import com.yertaypert.foodrescue.domain.notifications.GiverAlerts
 import com.yertaypert.foodrescue.domain.notifications.PickupReminderScheduler
-import com.yertaypert.foodrescue.domain.repository.FavouritesRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.PushTokenRepository
 import com.yertaypert.foodrescue.domain.repository.UserProfileRepository
@@ -58,12 +56,6 @@ abstract class AppModule {
     abstract fun bindListingRepository(
         impl: ListingRepositoryImpl
     ): ListingRepository
-
-    @Binds
-    @Singleton
-    abstract fun bindFavouritesRepository(
-        impl: FavouritesRepositoryImpl
-    ): FavouritesRepository
 
     @Binds
     @Singleton

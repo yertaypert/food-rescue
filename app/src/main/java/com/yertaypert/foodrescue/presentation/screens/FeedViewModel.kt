@@ -12,7 +12,6 @@ import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.LocationData
-import com.yertaypert.foodrescue.domain.repository.FavouritesRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.presentation.util.pickupClock
 import com.yertaypert.foodrescue.presentation.util.distanceFrom
@@ -31,7 +30,6 @@ private const val TAG = "FeedViewModel"
 @HiltViewModel
 class FeedViewModel @Inject constructor(
     private val listingRepository: ListingRepository,
-    private val favouritesRepository: FavouritesRepository,
     private val locationProvider: LocationProvider,
     private val locationPreferences: FeedLocationPreferences
 ) : ViewModel() {
@@ -45,7 +43,6 @@ class FeedViewModel @Inject constructor(
     private var allListings: List<Listing> = emptyList()
     private var accountId: String? = null
     private var selectedCategory: Category? = null
-    private var favouriteIds: Set<String> = emptySet()
     private var locationRequest: Job? = null
     private var listingSubscription: Job? = null
 
@@ -54,14 +51,6 @@ class FeedViewModel @Inject constructor(
         loadListings()
         viewModelScope.launch {
             pickupClock().collect { refreshAvailableListings() }
-        }
-        viewModelScope.launch {
-            favouritesRepository.favouriteIds.collect { ids ->
-                favouriteIds = ids
-                (_uiState.value as? FeedUiState.Success)?.let { state ->
-                    _uiState.value = state.copy(favouriteIds = ids)
-                }
-            }
         }
     }
 
@@ -77,10 +66,6 @@ class FeedViewModel @Inject constructor(
         (_uiState.value as? FeedUiState.Success)?.let {
             _uiState.value = successState()
         }
-    }
-
-    fun onFavouriteClick(id: String) {
-        favouritesRepository.toggleFavourite(id)
     }
 
     fun onRetry() = loadListings()
@@ -199,8 +184,7 @@ class FeedViewModel @Inject constructor(
         return availableAlmatyFeed(
             listings = allListings,
             now = System.currentTimeMillis(),
-            selectedCategory = selectedCategory,
-            favouriteIds = favouriteIds
+            selectedCategory = selectedCategory
         ) { it.distanceFrom(origin) }
     }
 
