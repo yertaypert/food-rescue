@@ -198,9 +198,10 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                     access = session.access,
                     userId = session.uid,
                     onRetryAccess = sessionViewModel::retryAccountAccess,
-                    onActivity = {
+                    onViewPickup = { id ->
                         if (isBusiness) navController.navigate(Routes.EXISTING_PICKUPS)
-                        else openActivity()
+                        else openTab(Routes.CLAIMS)
+                        navController.currentBackStackEntry?.savedStateHandle?.set("openPickup", id)
                     },
                     onBack = { navController.popBackStack() },
                     onLogin = { navController.navigate(Routes.LOGIN) },
@@ -302,11 +303,13 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                 if (session.uid != null && session.access != AccountAccess.Loading && !isBusiness) {
                     ClaimsRoute(onBrowse = { openTab(Routes.FEED) },
                         targetId = claimsEntry.savedStateHandle["inboxTarget"],
+                        openPickupId = claimsEntry.savedStateHandle["openPickup"],
                         viewModel = hiltViewModel(claimsEntry, key = session.uid))
                 }
             }
-            composable(Routes.EXISTING_PICKUPS) {
+            composable(Routes.EXISTING_PICKUPS) { existingEntry ->
                 if (isBusiness) ClaimsRoute(
+                    openPickupId = existingEntry.savedStateHandle["openPickup"],
                     onBrowse = { openTab(Routes.FEED) },
                     onBack = { navController.popBackStack() }
                 )

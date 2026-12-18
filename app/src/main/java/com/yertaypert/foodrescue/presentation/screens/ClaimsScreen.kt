@@ -29,6 +29,7 @@ fun ClaimsRoute(
     onBrowse: () -> Unit,
     onBack: (() -> Unit)? = null,
     targetId: String? = null,
+    openPickupId: String? = null,
     viewModel: ClaimsViewModel = hiltViewModel()
 ) {
     TrackScreenView("claims")
@@ -38,6 +39,7 @@ fun ClaimsRoute(
         title = if (onBack == null) "Activity" else "Existing pickups",
         onBack = onBack,
         targetId = targetId,
+        openPickupId = openPickupId,
         showPickupCountdown = onBack == null
     )
 }
@@ -54,6 +56,7 @@ fun ActivityScreen(
     title: String = "Activity",
     onBack: (() -> Unit)? = null,
     targetId: String? = null,
+    openPickupId: String? = null,
     showPickupCountdown: Boolean = true
 ) {
     var history by rememberSaveable { mutableStateOf(false) }
@@ -61,20 +64,24 @@ fun ActivityScreen(
     val upcomingList = rememberLazyListState()
     val historyList = rememberLazyListState()
     val context = LocalContext.current
-    var handled by rememberSaveable(targetId) { mutableStateOf(false) }
-    LaunchedEffect(targetId, state.loading, state.loadError) {
-        if (targetId == null || handled || state.loading || state.loadError) return@LaunchedEffect
-        val upcoming = state.upcoming.indexOfFirst { it.id == targetId }
-        val past = state.past.indexOfFirst { it.id == targetId }
+    val target = openPickupId ?: targetId
+    var handled by rememberSaveable(targetId, openPickupId) { mutableStateOf(false) }
+    LaunchedEffect(target, state.loading, state.loadError, state.upcoming, state.past) {
+        if (target == null || handled || state.loading || state.loadError) return@LaunchedEffect
+        val upcoming = state.upcoming.indexOfFirst { it.id == target }
+        val past = state.past.indexOfFirst { it.id == target }
         when {
             upcoming >= 0 -> {
                 history = false
                 upcomingList.requestScrollToItem(upcoming)
+                if (openPickupId != null) detailsId = openPickupId
             }
             past >= 0 -> {
                 history = true
                 historyList.requestScrollToItem(past)
             }
+            // A cached query can arrive before the newly committed reservation.
+            openPickupId != null -> return@LaunchedEffect
             else -> Toast.makeText(context, "This item is no longer available.", Toast.LENGTH_SHORT).show()
         }
         handled = true

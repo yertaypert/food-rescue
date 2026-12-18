@@ -176,25 +176,7 @@ class FeedSearchScreenTest {
         override fun read() = FeedLocationPreference()
         override fun save(preference: FeedLocationPreference) = error("Unexpected location write")
     }
-    private val repository = object : ListingRepository {
+    private val repository = object : ListingRepository by UnusedListingRepository {
         override fun observeListings() = listings
-        override fun observeListing(id: String) = unused()
-        override fun observeMyListings() = unused()
-        override fun observeOwnedReservations() = unused()
-        override fun observeReservations() = unused()
-        override suspend fun getReservationForReminder(uid: String, id: String) = unused()
-        override fun observePublishingApproval(userId: String?) = unused()
-        override fun observePickupLocations(userId: String) = unused()
-        override suspend fun savePickupLocation(id: String?, location: LocationData, label: String) = unused()
-        override suspend fun removePickupLocation(id: String) = unused()
-        override suspend fun publish(draft: ListingDraft) = unused()
-        override suspend fun reserve(listingId: String) = unused()
-        override suspend fun cancel(reservation: Reservation) = unused()
-        override suspend fun getPickupCode(reservation: Reservation) = unused()
-        override suspend fun confirmPickup(listing: Listing, code: String) = unused()
-        override suspend fun withdraw(listingId: String) = unused()
-        override suspend fun getPickupAddress(listingId: String) = unused()
-        override suspend fun getPickupInstructions(listingId: String) = unused()
-        private fun unused(): Nothing = error("Only the existing Feed subscription should be used")
     }
 }

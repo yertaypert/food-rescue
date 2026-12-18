@@ -4,46 +4,30 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.Configuration
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedCard
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -55,8 +39,7 @@ import com.yertaypert.foodrescue.data.local.SampleData
 import com.yertaypert.foodrescue.presentation.AccountAccess
 import com.yertaypert.foodrescue.presentation.components.AuthChoiceDialog
 import com.yertaypert.foodrescue.presentation.components.EmptyState
-import com.yertaypert.foodrescue.presentation.components.InfoTile
-import com.yertaypert.foodrescue.presentation.components.containerColor
+import com.yertaypert.foodrescue.presentation.theme.PickupGreen
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
@@ -76,41 +59,46 @@ fun DetailScreen(
     onRegisterUser: () -> Unit = {},
     onRegisterGiver: () -> Unit = {},
     onLogin: () -> Unit = {},
-    onActivity: () -> Unit = {},
+    onViewPickup: (String) -> Unit = {},
     onRetryAccess: () -> Unit = {},
     access: AccountAccess = AccountAccess.Guest
 ) {
     val success = uiState as? DetailUiState.Success
-    val listing = success?.listing
     val canStartReservation = access == AccountAccess.Regular || access == AccountAccess.Guest
     val canRetryAccess = access == AccountAccess.Error || access == AccountAccess.MissingProfile
-    val heroColor = listing?.category?.containerColor() ?: MaterialTheme.colorScheme.surface
-
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
     Scaffold(
         modifier = modifier,
+        contentWindowInsets = if (success == null) ScaffoldDefaults.contentWindowInsets
+            else WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = listing?.title ?: "Listing",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
+            if (success == null) {
+                TopAppBar(title = { Text("Listing") }, navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = heroColor)
-            )
+                })
+            }
         },
         bottomBar = {
-            if (listing != null && (access != AccountAccess.Business || success.isClaimed)) {
-                Surface(color = MaterialTheme.colorScheme.surface) {
-                    Column(modifier = Modifier.navigationBarsPadding()) {
+            if (success != null && (access != AccountAccess.Business || success.isClaimed)) {
+                Surface(color = colors.surface) {
+                    Column(Modifier.navigationBarsPadding().windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                         HorizontalDivider()
-                        success?.claimError?.let { error ->
+                        if (success.isClaimed) {
+                            Row(
+                                Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.sm)
+                                    .semantics { liveRegion = LiveRegionMode.Polite },
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Outlined.CheckCircle, null, tint = PickupGreen)
+                                Text("Pickup reserved", style = type.titleMedium)
+                            }
+                        }
+                        success.claimError?.let { error ->
                             Text(
                                 text = error,
                                 modifier = Modifier.padding(
@@ -131,19 +119,25 @@ fun DetailScreen(
                             )
                         }
                         Button(
-                            onClick = when {
-                                success.isClaimed -> onActivity
-                                canRetryAccess -> onRetryAccess
-                                else -> onClaimClick
+                            onClick = {
+                                when {
+                                    success.reservationId != null -> onViewPickup(success.reservationId)
+                                    canRetryAccess -> onRetryAccess()
+                                    else -> onClaimClick()
+                                }
                             },
                             enabled = success.isClaimed || canRetryAccess ||
                                 (canStartReservation && success.canReserve && !success.isClaiming),
                             modifier = Modifier.fillMaxWidth().padding(Spacing.md)
                         ) {
+                            if (success.isClaiming && !success.isClaimed) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp,
+                                    color = LocalContentColor.current)
+                                Spacer(Modifier.width(Spacing.sm))
+                            }
                             Text(
                                 when {
-                                    success.isClaimed && access == AccountAccess.Business -> "View existing pickup"
-                                    success.isClaimed -> "View pickup in Activity"
+                                    success.isClaimed -> "View pickup"
                                     canRetryAccess -> "Retry account check"
                                     access == AccountAccess.Loading -> "Checking account…"
                                     success.isClaiming -> "Reserving…"
@@ -179,134 +173,8 @@ fun DetailScreen(
             }
 
             is DetailUiState.Success -> {
-                val listing = state.listing
-                Column(
-                    modifier = Modifier
-                        .padding(innerPadding)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                ListingPhoto(listing, ratio = 4f / 3f)
-                Column(
-                    modifier = Modifier.padding(Spacing.md),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
-                ) {
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = MaterialTheme.colorScheme.secondaryContainer
-                    ) {
-                        Text(
-                            text = listing.category.label,
-                            modifier = Modifier.padding(
-                                horizontal = Spacing.sm,
-                                vertical = Spacing.xs
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                    }
-
-                    Column {
-                        Text(
-                            text = listing.title,
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = listing.giverName,
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    InfoTile(
-                        icon = Icons.Outlined.Schedule,
-                        title = state.pickupWindowLabel,
-                        subtitle = "Pickup window",
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    val publicPickupAddress = listing.publicPickupAddress?.takeIf { it.isNotBlank() }
-                    val distance = listing.proximityLabel.takeIf { listing.distanceKm != null }
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        InfoTile(
-                            icon = Icons.Outlined.LocationOn,
-                            title = publicPickupAddress ?: listOfNotNull(listing.area, distance).joinToString(" · "),
-                            subtitle = if (publicPickupAddress == null) "Pickup area"
-                                else listOfNotNull("Pickup address", distance).joinToString(" · "),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (publicPickupAddress != null) {
-                            TextButton(onClick = { onOpenInMaps(publicPickupAddress) }) {
-                                Text("Open in Maps")
-                            }
-                        }
-                    }
-
-                    if (state.pickupInstructions != null || state.pickupInstructionsError) {
-                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            Text("Pickup instructions", style = MaterialTheme.typography.titleMedium)
-                            state.pickupInstructions?.let {
-                                Text(
-                                    it,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (state.pickupInstructionsError) {
-                                Text("Could not load pickup instructions.", color = MaterialTheme.colorScheme.error)
-                                TextButton(onClick = onRetryPickupInstructions) { Text("Try again") }
-                            }
-                        }
-                    }
-
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Text(
-                            text = "Description",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = listing.description,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-                    if (publicPickupAddress == null && (access != AccountAccess.Business || state.isClaimed)) OutlinedCard(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier.padding(Spacing.md),
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = if (state.isClaimed) {
-                                    Icons.Outlined.CheckCircle
-                                } else {
-                                    Icons.Outlined.Lock
-                                },
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = if (state.isClaimed) {
-                                    if (access == AccountAccess.Business) "See the address and window in Existing pickups."
-                                    else "See the exact address and pickup window in Activity."
-                                } else {
-                                    "Reserve this listing to see the exact pickup address."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                }
-            }
+                DetailContent(state, access, onBack, onOpenInMaps, onRetryPickupInstructions,
+                    Modifier.fillMaxSize().padding(innerPadding))
             }
         }
     }
@@ -322,6 +190,115 @@ fun DetailScreen(
 }
 
 @Composable
+private fun DetailContent(
+    state: DetailUiState.Success,
+    access: AccountAccess,
+    onBack: () -> Unit,
+    onOpenInMaps: (String) -> Unit,
+    onRetryInstructions: () -> Unit,
+    modifier: Modifier
+) {
+    val listing = state.listing
+    val colors = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val horizontalInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+    Box(modifier) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Box {
+                ListingPhoto(listing, ratio = 4f / 3f)
+                FilledIconButton(
+                    onClick = onBack,
+                    modifier = Modifier.windowInsetsPadding(horizontalInsets).statusBarsPadding()
+                        .padding(Spacing.sm),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = colors.surface, contentColor = colors.onSurface)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                }
+            }
+            Column(Modifier.fillMaxWidth().windowInsetsPadding(horizontalInsets).padding(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Surface(shape = MaterialTheme.shapes.small, color = colors.primary.copy(alpha = .14f),
+                        contentColor = colors.onSurface) {
+                        Text(listing.category.label, Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                            style = type.labelLarge)
+                    }
+                    Text(listing.title, style = type.headlineMedium, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Icon(Icons.Outlined.Storefront, null, tint = colors.primary)
+                        Text(listing.giverName, style = type.titleLarge, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                ListingPickupInfo(state, access, onOpenInMaps)
+                if (state.pickupInstructions != null || state.pickupInstructionsError) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Text("Pickup instructions", style = type.titleMedium)
+                        state.pickupInstructions?.let {
+                            Text(it, style = type.bodyMedium, color = colors.onSurfaceVariant)
+                        }
+                        if (state.pickupInstructionsError) {
+                            Text("Could not load pickup instructions.", color = colors.error)
+                            TextButton(onClick = onRetryInstructions) { Text("Try again") }
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Text("Description", style = type.titleMedium)
+                    Text(listing.description, style = type.bodyMedium, color = colors.onSurfaceVariant)
+                }
+            }
+        }
+        // Match the status bar icon appearance chosen by MainActivity, even while scrolling.
+        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
+            .background(Brush.verticalGradient(listOf(colors.background.copy(alpha = .85f),
+                colors.background.copy(alpha = .55f)))))
+    }
+}
+
+@Composable
+private fun ListingPickupInfo(
+    state: DetailUiState.Success,
+    access: AccountAccess,
+    onOpenInMaps: (String) -> Unit
+) {
+    val listing = state.listing
+    val address = listing.publicPickupAddress?.takeIf { it.isNotBlank() }
+    val type = MaterialTheme.typography
+    val colors = MaterialTheme.colorScheme
+    OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
+        Column(Modifier.fillMaxWidth().padding(Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            Text("Pickup details", style = type.titleMedium)
+            PickupInfo(Icons.Outlined.Schedule) {
+                Text(state.pickupWindowLabel, style = type.bodyLarge)
+            }
+            HorizontalDivider()
+            PickupInfo(Icons.Outlined.LocationOn) {
+                Text(address ?: listing.area, style = type.bodyLarge)
+                if (listing.distanceKm != null) {
+                    Text("Approx. ${listing.formattedDistance} away", color = colors.onSurfaceVariant)
+                }
+            }
+            if (address != null) {
+                TextButton(onClick = { onOpenInMaps(address) }) {
+                    Text("Open in Maps")
+                    Spacer(Modifier.width(Spacing.xs))
+                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
+                }
+            } else if (access != AccountAccess.Business || state.isClaimed) {
+                Text(when {
+                    !state.isClaimed -> "Reserve this listing to see the exact pickup address."
+                    access == AccountAccess.Business -> "See the exact address in Existing pickups."
+                    else -> "See the exact address in Activity."
+                }, style = type.bodySmall, color = colors.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
 fun DetailRoute(
     feedViewModel: FeedViewModel,
     access: AccountAccess,
@@ -331,7 +308,7 @@ fun DetailRoute(
     onRegisterUser: () -> Unit,
     onRegisterGiver: () -> Unit,
     onLogin: () -> Unit,
-    onActivity: () -> Unit,
+    onViewPickup: (String) -> Unit,
     viewModel: DetailViewModel = hiltViewModel()
 ) {
     TrackScreenView("listing_detail")
@@ -379,7 +356,7 @@ fun DetailRoute(
         onRegisterUser = onRegisterUser,
         onRegisterGiver = onRegisterGiver,
         onLogin = onLogin,
-        onActivity = onActivity,
+        onViewPickup = onViewPickup,
         onRetryAccess = onRetryAccess,
         access = access
     )
@@ -423,7 +400,7 @@ private fun DetailPreviewContent(uiState: DetailUiState) {
     }
 }
 
-@Preview(showBackground = true)
+@PreviewLightDark
 @Composable
 private fun DetailScreenPreview() {
     DetailPreviewContent(
@@ -434,9 +411,9 @@ private fun DetailScreenPreview() {
     )
 }
 
-@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@PreviewLightDark
 @Composable
-private fun DetailScreenDarkPreview() {
+private fun DetailLegacyPreview() {
     DetailPreviewContent(
         DetailUiState.Success(SampleData.listings.first())
     )
@@ -458,4 +435,17 @@ private fun DetailScreenErrorPreview() {
 @Composable
 private fun DetailScreenNotFoundPreview() {
     DetailPreviewContent(DetailUiState.NotFound)
+}
+
+@PreviewLightDark
+@Composable
+private fun DetailReservedPreview() {
+    DetailPreviewContent(DetailUiState.Success(SampleData.listings.first(),
+        reservationId = "reserved", canReserve = false))
+}
+
+@PreviewLightDark
+@Composable
+private fun DetailUnavailablePreview() {
+    DetailPreviewContent(DetailUiState.Success(SampleData.listings.last(), canReserve = false))
 }

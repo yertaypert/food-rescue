@@ -5,6 +5,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yertaypert.foodrescue.domain.analytics.AnalyticsLogger
+import com.yertaypert.foodrescue.domain.model.Listing
+import com.yertaypert.foodrescue.domain.model.Reservation
+import com.yertaypert.foodrescue.domain.model.ListingStatus
 import com.yertaypert.foodrescue.domain.model.ReservationStatus
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
@@ -70,19 +73,19 @@ class DetailViewModel @Inject constructor(
     fun onClaimClick() {
         val state = _uiState.value as? DetailUiState.Success ?: return
         if (!state.canReserve || state.isClaiming || state.isClaimed) return
-        if (authRepository.currentUserId == null) {
+        val uid = authRepository.currentUserId
+        if (uid == null) {
             _uiState.value = state.copy(isAuthDialogVisible = true)
             return
         }
         _uiState.value = state.copy(isClaiming = true, claimError = null)
         viewModelScope.launch {
-            try {
+            val id = try {
                 listingRepository.reserve(listingId)
-                updateSuccess { it.copy(isClaimed = true, isClaiming = false, canReserve = false) }
-                analyticsLogger.logClaimCreated(state.listing)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (uid != authRepository.currentUserId) return@launch
                 Log.w(TAG, "Reservation failed for $listingId", e)
                 updateSuccess {
                     val unavailable = e is ListingUnavailableException || !it.canReserve
@@ -93,7 +96,12 @@ class DetailViewModel @Inject constructor(
                         else "Could not reserve this listing. Check your connection and try again."
                     )
                 }
+                return@launch
             }
+            if (uid == authRepository.currentUserId) {
+                updateSuccess { it.copy(reservationId = id, isClaiming = false, canReserve = false) }
+            }
+            analyticsLogger.logClaimCreated(state.listing)
         }
     }
 
@@ -120,14 +128,14 @@ class DetailViewModel @Inject constructor(
                         DetailUiState.NotFound
                     } else {
                         val current = _uiState.value as? DetailUiState.Success ?: DetailUiState.Success(listing)
+                        // The transaction and the two listeners can arrive in any order.
+                        val reservationId = current.activePickupId(listing, mine, now)
                         current.copy(
                             listing = listing.atTime(now),
                             pickupWindowLabel = listing.detailPickupWindowLabel(now),
-                            isClaimed = mine.any {
-                                it.listingId == listingId && it.id == listing.activeReservationId &&
-                                    it.statusAt(now) == ReservationStatus.Reserved
-                            },
-                            canReserve = listing.isAvailable(now) && listing.ownerId != uid
+                            reservationId = reservationId,
+                            claimError = current.claimError.takeIf { reservationId == null },
+                            canReserve = reservationId == null && listing.isAvailable(now) && listing.ownerId != uid
                         )
                     }
                 }.collect { _uiState.value = it }
@@ -138,5 +146,25 @@ class DetailViewModel @Inject constructor(
                 _uiState.value = DetailUiState.Error("Could not load this listing. Try again.")
             }
         }
+    }
+}
+
+private fun DetailUiState.Success.activePickupId(
+    latest: Listing,
+    mine: List<Reservation>,
+    now: Long
+): String? {
+    if (now >= latest.pickupEndMillis) return null
+    val id = when (latest.status) {
+        ListingStatus.Reserved -> latest.activeReservationId
+        // An available snapshot predating our commit can persist until the listing listener catches up.
+        ListingStatus.Available -> reservationId?.takeUnless { listing.activeReservationId == it }
+        else -> null
+    } ?: return null
+    val pickup = mine.firstOrNull { it.id == id && it.listingId == latest.id }
+    return when {
+        pickup != null -> id.takeIf { pickup.statusAt(now) == ReservationStatus.Reserved }
+        id == reservationId -> id
+        else -> null
     }
 }

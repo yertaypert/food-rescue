@@ -155,7 +155,7 @@ class ListingRepositoryImpl @Inject constructor(
         }.await()
     }
 
-    override suspend fun reserve(listingId: String) {
+    override suspend fun reserve(listingId: String): String {
         val uid = userId()
         val listing = listings.document(listingId)
         val reservation = reservations.document()
@@ -183,6 +183,7 @@ class ListingRepositoryImpl @Inject constructor(
                 "updatedAt" to FieldValue.serverTimestamp()
             ))
         }.await()
+        return reservation.id
     }
 
     override suspend fun cancel(reservation: Reservation) {

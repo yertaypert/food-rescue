@@ -20,7 +20,7 @@ interface ListingRepository {
     suspend fun savePickupLocation(id: String?, location: LocationData, label: String): SavedAddress
     suspend fun removePickupLocation(id: String)
     suspend fun publish(draft: ListingDraft)
-    suspend fun reserve(listingId: String)
+    suspend fun reserve(listingId: String): String
     suspend fun cancel(reservation: Reservation)
     suspend fun getPickupCode(reservation: Reservation): String
     suspend fun confirmPickup(listing: Listing, code: String): PickupConfirmation

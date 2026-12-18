@@ -13,7 +13,7 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 - Browse active listings, see what is ending soon, and filter by category. Search by food title or business name to narrow the live Feed. The × clears the search and keeps the selected category.
 - Open a listing to see its description, pickup window, and storefront address. Guests and signed-in users can tap **Open in Maps** to look up the public address before reserving. Older listings show the pickup area, with the exact address available in **Activity** after reservation.
 - Givers can add optional pickup instructions when publishing. Signed-in seekers can read them on Listing Detail before reserving.
-- Reserve a listing with a regular account. **Activity → Upcoming** shows your active reservations. Tap a card to see the six-digit pickup code and use **Open in Maps** for the saved pin or street address. **History** lists completed, cancelled and expired pickups.
+- Reserve a listing with a regular account. After **Pickup reserved** appears, tap **View pickup** to open that reservation’s details sheet. **Activity → Upcoming** shows your active reservations. Tap a card to see the six-digit pickup code and use **Open in Maps** for the saved pin or street address. **History** lists completed, cancelled and expired pickups.
 - Post a free, single-portion listing from **My Listings** with an approved business account. Withdraw an available listing or enter the seeker’s code to confirm a handoff during the pickup window. The regular account then sees **Picked up** in Activity.
 - Sign up, log in, reset a password, or log out through Firebase Authentication. Firestore stores account profiles.
 - Sort available listings by approximate distance when location is available and by pickup deadline otherwise.
@@ -71,7 +71,7 @@ The address feature uses the existing Firestore setup.
 ### Verify a pickup handoff
 
 1. As an approved business, publish a test listing with a pickup window that includes the current time.
-2. As a regular user, reserve it and open **Activity → Upcoming → Pickup details**. Note the six-digit code shown in two groups of three. Close and reopen the sheet to check that the code stays the same.
+2. As a regular user, reserve it and tap **View pickup**. Check that the correct reservation opens in **Activity → Upcoming**. Note the six-digit code shown in two groups of three. Close and reopen the sheet to check that the code stays the same.
 3. As the business, open **My Listings → Confirm pickup**. Enter an incorrect code and check that the listing stays reserved. Enter the correct code and check that the seeker sees **Picked up** in Activity.
 
 This uses the existing Firestore database on Firebase Spark. Publish the updated Firestore rules when updating both accounts to the new build. Older builds will need the update to confirm a pickup.
