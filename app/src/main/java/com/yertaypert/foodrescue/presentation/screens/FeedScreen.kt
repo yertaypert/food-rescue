@@ -13,13 +13,15 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.material.icons.Icons
@@ -49,7 +51,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -57,9 +58,11 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
-import com.yertaypert.foodrescue.presentation.components.CategoryChip
+import com.yertaypert.foodrescue.presentation.components.FeedCategories
+import com.yertaypert.foodrescue.presentation.components.FeedSkeleton
+import com.yertaypert.foodrescue.presentation.components.categoryArtHeight
 import com.yertaypert.foodrescue.presentation.components.EmptyState
-import com.yertaypert.foodrescue.presentation.components.EndingSoonCard
+import com.yertaypert.foodrescue.presentation.components.EndingSoonCarousel
 import com.yertaypert.foodrescue.presentation.components.FeedSearchBar
 import com.yertaypert.foodrescue.presentation.components.SectionHeader
 import com.yertaypert.foodrescue.presentation.theme.Spacing
@@ -124,12 +127,22 @@ fun FeedScreen(
             )
         }
     ) { innerPadding ->
+        val list = rememberLazyListState()
+        val hasBanner = location.deviceStatus != DeviceLocationStatus.Pending &&
+            location.deviceStatus != DeviceLocationStatus.Ready
+        val categoryIndex = if (hasBanner) 2 else 1
+        val pinned by remember(list, categoryIndex) {
+            derivedStateOf { list.firstVisibleItemIndex >= categoryIndex }
+        }
         LazyColumn(
-            modifier = Modifier.padding(innerPadding),
-            contentPadding = PaddingValues(Spacing.md),
+            state = list,
+            modifier = Modifier.padding(innerPadding).testTag("feed_list"),
+            // Reserve the collapsed artwork height at the end so short feeds don't oscillate.
+            contentPadding = PaddingValues(start = Spacing.md, end = Spacing.md,
+                bottom = if (pinned) Spacing.md + categoryArtHeight else Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            item { FeedSearchBar(searchQuery, onSearchQueryChange) }
+            item { FeedSearchBar(searchQuery, onSearchQueryChange, Modifier.padding(top = Spacing.md)) }
             when (location.deviceStatus) {
                 DeviceLocationStatus.Denied -> item(key = "location_banner") {
                     LocationBanner(
@@ -158,39 +171,19 @@ fun FeedScreen(
                 else -> Unit
             }
 
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    items(Category.entries, key = { it.name }) { category ->
-                        CategoryChip(
-                            category = category,
-                            selected = category == selectedCategory,
-                            onClick = { onCategorySelected(category) }
-                        )
-                    }
+            stickyHeader(key = "categories") {
+                FeedCategories(pinned, selectedCategory) { category ->
+                    if (pinned) list.requestScrollToItem(categoryIndex)
+                    onCategorySelected(category)
                 }
             }
 
             when (val state = uiState) {
-                FeedUiState.Loading -> item { LoadingState() }
+                FeedUiState.Loading -> item { FeedSkeleton(searching) }
                 is FeedUiState.Error -> item { ErrorState(state.message, onRetry) }
                 is FeedUiState.Success -> if (state.listings.isEmpty()) {
                     item {
-                        if (searching) {
-                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                                EmptyState(
-                                    title = "No results found",
-                                    message = "We couldn’t find anything matching “${searchQuery.trim()}”."
-                                )
-                                TextButton(onClick = onClearFilters) {
-                                    Text(if (selectedCategory == null) "Clear search" else "Clear filters")
-                                }
-                            }
-                        } else {
-                            EmptyState(
-                                title = "No listings right now",
-                                message = "Nothing matches here yet. Try another category or check back soon."
-                            )
-                        }
+                        FeedEmpty(searchQuery.trim(), selectedCategory, onClearFilters, onRetry)
                     }
                 } else {
                     if (searching) {
@@ -198,11 +191,7 @@ fun FeedScreen(
                     } else {
                         item { SectionHeader(title = "Ending soon") }
                         item {
-                            LazyRow(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                                items(state.endingSoon, key = { it.id }) { listing ->
-                                    EndingSoonCard(listing, onClick = { onListingClick(listing.id) })
-                                }
-                            }
+                            EndingSoonCarousel(state.endingSoon, onListingClick)
                         }
                         item {
                             SectionHeader(title = if (location.activeLocation != null) "Closest pickups" else "Available pickups")
@@ -347,9 +336,24 @@ fun FeedRoute(
 }
 
 @Composable
-private fun LoadingState() {
-    Box(Modifier.fillMaxWidth().padding(Spacing.md), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
+private fun FeedEmpty(query: String, category: Category?, clear: () -> Unit, refresh: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        when {
+            query.isNotEmpty() -> {
+                EmptyState("No results found", "We couldn’t find anything matching “$query”.")
+                TextButton(onClick = clear) {
+                    Text(if (category == null) "Clear search" else "Clear filters")
+                }
+            }
+            category != null -> {
+                EmptyState("No ${category.label} listings right now", "Try another category or see all pickups.")
+                TextButton(onClick = clear) { Text("Clear category") }
+            }
+            else -> {
+                EmptyState("No listings right now", "Check back soon for new pickups in Almaty.")
+                TextButton(onClick = refresh) { Text("Refresh") }
+            }
+        }
     }
 }
 
@@ -412,10 +416,10 @@ private fun previewScreenState(state: FeedUiState, query: String = ""): @Composa
     }
 }
 
-@Preview(showBackground = true) @Composable
+@PreviewLightDark @Composable
 private fun FeedLoadingPreview() = previewScreenState(FeedUiState.Loading)()
 
-@Preview(showBackground = true) @Composable
+@PreviewLightDark @Composable
 private fun FeedContentPreview() {
     val l = SampleData.listings
     previewScreenState(
@@ -427,7 +431,7 @@ private fun FeedContentPreview() {
     )()
 }
 
-@Preview(showBackground = true) @Composable
+@PreviewLightDark @Composable
 private fun FeedEmptyPreview() = previewScreenState(
     FeedUiState.Success(
         listings = emptyList(),
@@ -436,11 +440,11 @@ private fun FeedEmptyPreview() = previewScreenState(
     )
 )()
 
-@Preview(showBackground = true) @Composable
+@PreviewLightDark @Composable
 private fun FeedErrorPreview() =
     previewScreenState(FeedUiState.Error("Could not load listings"))()
 
-@Preview(showBackground = true) @Composable
+@PreviewLightDark @Composable
 private fun FeedSearchPreview() = previewScreenState(
     FeedUiState.Success(listOf(SampleData.listings.first()), emptyList(), null),
     query = "Golden"

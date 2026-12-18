@@ -39,6 +39,15 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import javax.inject.Singleton
 
+internal val Category.illustration: Int
+    get() = when (this) {
+        Category.Bakery -> R.drawable.food_bakery
+        Category.Produce -> R.drawable.food_produce
+        Category.Meals -> R.drawable.food_meals
+        Category.Drinks -> R.drawable.food_drinks
+        Category.Dairy -> R.drawable.food_dairy
+    }
+
 @Singleton
 class ListingPhotoLoader @Inject constructor(private val photos: PhotoRepository) {
     private val cache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
@@ -69,7 +78,7 @@ class ListingPhotoLoader @Inject constructor(private val photos: PhotoRepository
 internal val LocalPhotoLoader = staticCompositionLocalOf<ListingPhotoLoader?> { null }
 
 @Composable
-internal fun ListingPhoto(listing: Listing, ratio: Float = 16f / 9f, compact: Boolean = false) {
+internal fun ListingPhoto(listing: Listing, ratio: Float = 16f / 9f, feedCard: Boolean = false) {
     val loader = LocalPhotoLoader.current
     var photo by remember(listing.id, listing.hasPhoto, loader) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(listing.id, listing.hasPhoto, loader) {
@@ -81,19 +90,16 @@ internal fun ListingPhoto(listing: Listing, ratio: Float = 16f / 9f, compact: Bo
         if (image != null) {
             Image(image.asImageBitmap(), listing.title, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         } else {
-            val illustration = when (listing.category) {
-                Category.Bakery -> R.drawable.food_bakery
-                Category.Produce -> R.drawable.food_produce
-                Category.Meals -> R.drawable.food_meals
-                Category.Drinks -> R.drawable.food_drinks
-                Category.Dairy -> R.drawable.food_dairy
-            }
-            Image(painterResource(illustration), listing.category.label,
+            Image(painterResource(listing.category.illustration), listing.category.label,
                 Modifier.matchParentSize(), contentScale = ContentScale.Fit)
+        }
+        if (feedCard) {
+            FeedCountdown(listing.minutesLeft, Modifier.align(Alignment.TopStart).padding(Spacing.sm))
+            return@Box
         }
         val colors = MaterialTheme.colorScheme
         Surface(
-            modifier = Modifier.align(Alignment.BottomStart).padding(if (compact) Spacing.sm else Spacing.md),
+            modifier = Modifier.align(Alignment.BottomStart).padding(Spacing.md),
             shape = MaterialTheme.shapes.small,
             color = if (urgent) colors.error else colors.surface,
             contentColor = if (urgent) colors.onError else colors.onSurface
@@ -101,7 +107,7 @@ internal fun ListingPhoto(listing: Listing, ratio: Float = 16f / 9f, compact: Bo
             Text(
                 "Ends in ${pickupDurationLabel(listing.minutesLeft)}",
                 Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
-                style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
+                style = MaterialTheme.typography.labelMedium
             )
         }
     }

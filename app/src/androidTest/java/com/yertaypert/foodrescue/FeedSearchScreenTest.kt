@@ -39,18 +39,19 @@ class FeedSearchScreenTest {
         model = feed
         val state by feed.uiState.collectAsState()
         val query by feed.searchQuery.collectAsState()
-        var detail by remember { mutableStateOf(false) }
+        var detail by remember { mutableStateOf<Listing?>(null) }
+        val selected = detail
         FoodRescueTheme(darkTheme = dark) {
-            if (detail) {
+            if (selected != null) {
                 DetailScreen(
-                    uiState = DetailUiState.Success(pastries), onBack = { detail = false },
+                    uiState = DetailUiState.Success(selected), onBack = { detail = null },
                     onClaimClick = {}, onDismissAuthDialog = {}, onRetry = {},
                     onOpenInMaps = {}, onRetryPickupInstructions = {}
                 )
             } else {
                 FeedScreen(
                     uiState = state, onCategorySelected = feed::onCategorySelected,
-                    onRetry = {}, onListingClick = { detail = true }, onProfileClick = {},
+                    onRetry = {}, onListingClick = { id -> detail = listings.value.first { it.id == id } }, onProfileClick = {},
                     unreadCount = null, searchQuery = query,
                     onSearchQueryChange = feed::onSearchQueryChange, onClearFilters = feed::clearFilters
                 )
@@ -115,6 +116,57 @@ class FeedSearchScreenTest {
         compose.runOnIdle { model.onAccountChanged("another-user") }
         compose.onNodeWithContentDescription("Clear search").assertDoesNotExist()
         compose.onNodeWithText("Ending soon").assertIsDisplayed()
+    }
+
+    @Test fun pinnedChipsKeepSelectionAndHorizontalPosition() {
+        listings.value = List(12) { pastries.copy(id = "dairy-$it", category = Category.Dairy) }
+        show()
+        val feed = compose.onNodeWithTag("feed_list")
+        val tiles = compose.onNodeWithTag("category_tiles")
+        tiles.performScrollToIndex(Category.Dairy.ordinal)
+        compose.onNodeWithText("Dairy").performClick()
+        feed.performScrollToIndex(9)
+        compose.onNode(hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithTag("category_chips").assertIsDisplayed()
+        compose.onNodeWithText("Dairy").assertIsDisplayed().assertIsSelected()
+        feed.performScrollToIndex(0)
+        tiles.assertIsDisplayed()
+        compose.onNodeWithText("Dairy").assertIsDisplayed().assertIsSelected()
+        feed.performScrollToIndex(9)
+        compose.onNodeWithText("Dairy").performClick()
+        compose.onNodeWithText("Dairy").assertIsNotSelected()
+        compose.onNodeWithText("Ending soon").assertIsDisplayed()
+    }
+
+    @Test fun emptyCategoryCanBeClearedAndCarouselOpensDetail() {
+        show(dark = true)
+        compose.onNodeWithText("Produce").performClick()
+        compose.onNodeWithText("No Produce listings right now").assertIsDisplayed()
+        compose.onNodeWithText("Clear category").performClick()
+        compose.onNodeWithText("Produce").assertIsNotSelected()
+        compose.onNodeWithTag("ending_soon").performScrollToIndex(1)
+        compose.onNode(hasText(lunch.title) and hasAnyAncestor(hasTestTag("ending_soon")))
+            .assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("Back").assertIsDisplayed()
+        compose.onAllNodesWithText(lunch.title)[0].assertIsDisplayed()
+    }
+
+    @Test fun skeletonIsReplacedByRefreshAction() {
+        var state by mutableStateOf<FeedUiState>(FeedUiState.Loading)
+        var refreshed = false
+        compose.setContent {
+            FoodRescueTheme {
+                FeedScreen(state, onCategorySelected = {}, onRetry = { refreshed = true },
+                    onListingClick = {}, onProfileClick = {}, unreadCount = null,
+                    searchQuery = "", onSearchQueryChange = {}, onClearFilters = {})
+            }
+        }
+        val skeleton = compose.onNodeWithContentDescription("Loading listings")
+        skeleton.assertIsDisplayed()
+        compose.runOnIdle { state = FeedUiState.Success(emptyList(), emptyList(), null) }
+        skeleton.assertDoesNotExist()
+        compose.onNodeWithText("Refresh").performClick()
+        compose.runOnIdle { check(refreshed) }
     }
 
     private val location = object : LocationProvider {

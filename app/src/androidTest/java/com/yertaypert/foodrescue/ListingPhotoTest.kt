@@ -8,7 +8,11 @@ import androidx.lifecycle.SavedStateHandle
 import com.yertaypert.foodrescue.presentation.screens.PhotoDraftViewModel
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
+import com.yertaypert.foodrescue.presentation.components.EndingSoonCarousel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -149,6 +153,24 @@ class ListingPhotoTest {
         compose.onNodeWithContentDescription("Back").assertIsDisplayed().performClick()
         compose.onNodeWithContentDescription("Back").assertDoesNotExist()
         compose.onNodeWithText(listing.giverName).assertIsDisplayed()
+    }
+
+    @Test fun carouselAtLargeFontScaleShowsDeadlineAndOpensCorrectListing() {
+        val listing = SampleData.listings.first().copy(minutesLeft = 125)
+        var opened: String? = null
+        compose.setContent {
+            val density = Density(LocalDensity.current.density, fontScale = 2f)
+            CompositionLocalProvider(LocalDensity provides density) {
+                FoodRescueTheme(darkTheme = true) {
+                    Column(Modifier.width(280.dp)) {
+                        EndingSoonCarousel(listOf(listing)) { opened = it }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Ends in 2 h 5 min", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText(listing.title).assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(listing.id, opened) }
     }
 
     @Test fun compactWidthAndFallbackInBothThemes() {
