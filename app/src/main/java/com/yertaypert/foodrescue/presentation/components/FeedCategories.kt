@@ -1,5 +1,7 @@
 package com.yertaypert.foodrescue.presentation.components
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,6 +23,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import com.yertaypert.foodrescue.domain.model.Category
+import com.yertaypert.foodrescue.presentation.theme.FadeMillis
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 
@@ -38,11 +41,11 @@ internal fun FeedCategories(compact: Boolean, selected: Category?, onSelect: (Ca
         items(Category.entries, key = { it.name }) { category ->
             val active = selected == category
             val shape = if (compact) CircleShape else MaterialTheme.shapes.large
-            val fill = when {
+            val fill = animateColorAsState(when {
                 active -> colors.primary.copy(alpha = 0.16f).compositeOver(colors.surface)
                 compact -> colors.surfaceContainerHigh
                 else -> colors.surface
-            }
+            }, tween(FadeMillis), label = "Category").value
             Column(
                 modifier = Modifier.widthIn(min = 80.dp).heightIn(min = 48.dp)
                     .clip(shape).background(fill)

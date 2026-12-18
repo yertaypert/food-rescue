@@ -8,31 +8,25 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -42,33 +36,42 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
-import com.yertaypert.foodrescue.domain.model.Category
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.yertaypert.foodrescue.data.local.SampleData
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
+import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
-import com.yertaypert.foodrescue.presentation.components.FeedCategories
-import com.yertaypert.foodrescue.presentation.components.FeedSkeleton
-import com.yertaypert.foodrescue.presentation.components.categoryArtHeight
+import com.yertaypert.foodrescue.presentation.components.EmptyArt
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.components.EndingSoonCarousel
+import com.yertaypert.foodrescue.presentation.components.FeedCategories
 import com.yertaypert.foodrescue.presentation.components.FeedSearchBar
-import com.yertaypert.foodrescue.presentation.components.SectionHeader
-import com.yertaypert.foodrescue.presentation.theme.Spacing
-import com.yertaypert.foodrescue.data.local.SampleData
+import com.yertaypert.foodrescue.presentation.components.FeedSkeleton
 import com.yertaypert.foodrescue.presentation.components.ListingCard
+import com.yertaypert.foodrescue.presentation.components.PrimaryButton
+import com.yertaypert.foodrescue.presentation.components.SectionHeader
+import com.yertaypert.foodrescue.presentation.components.categoryArtHeight
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
+import com.yertaypert.foodrescue.presentation.theme.MoveMillis
+import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -179,7 +182,7 @@ fun FeedScreen(
             }
 
             when (val state = uiState) {
-                FeedUiState.Loading -> item { FeedSkeleton(searching) }
+                FeedUiState.Loading -> item(key = "feed_loading") { Column(Modifier.animateItem()) { FeedSkeleton(searching) } }
                 is FeedUiState.Error -> item { ErrorState(state.message, onRetry) }
                 is FeedUiState.Success -> if (state.listings.isEmpty()) {
                     item {
@@ -191,7 +194,7 @@ fun FeedScreen(
                     } else {
                         item { SectionHeader(title = "Ending soon") }
                         item {
-                            EndingSoonCarousel(state.endingSoon, onListingClick)
+                            Column(Modifier.animateItem()) { EndingSoonCarousel(state.endingSoon, onListingClick) }
                         }
                         item {
                             SectionHeader(title = if (location.activeLocation != null) "Closest pickups" else "Available pickups")
@@ -199,6 +202,7 @@ fun FeedScreen(
                     }
                     items(state.listings, key = { it.id }) { listing ->
                         ListingCard(
+                            modifier = Modifier.animateItem(placementSpec = tween(MoveMillis)),
                             listing = listing,
                             onClick = { onListingClick(listing.id) }
                         )
@@ -340,17 +344,17 @@ private fun FeedEmpty(query: String, category: Category?, clear: () -> Unit, ref
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         when {
             query.isNotEmpty() -> {
-                EmptyState("No results found", "We couldn’t find anything matching “$query”.")
+                EmptyState("No results found", "We couldn’t find anything matching “$query”.", EmptyArt.Search)
                 TextButton(onClick = clear) {
                     Text(if (category == null) "Clear search" else "Clear filters")
                 }
             }
             category != null -> {
-                EmptyState("No ${category.label} listings right now", "Try another category or see all pickups.")
+                EmptyState("No ${category.label} listings right now", "Try another category or see all pickups.", EmptyArt.Search)
                 TextButton(onClick = clear) { Text("Clear category") }
             }
             else -> {
-                EmptyState("No listings right now", "Check back soon for new pickups in Almaty.")
+                EmptyState("No listings right now", "Check back soon for new pickups in Almaty.", EmptyArt.Bag)
                 TextButton(onClick = refresh) { Text("Refresh") }
             }
         }
@@ -402,7 +406,7 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(message)
-        Button(onClick = onRetry) { Text("Try again") }
+        PrimaryButton(onClick = onRetry) { Text("Try again") }
     }
 }
 

@@ -20,14 +20,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.sp
 import com.yertaypert.foodrescue.domain.model.*
+import com.yertaypert.foodrescue.presentation.components.FoodRescueBottomSheet
+import com.yertaypert.foodrescue.presentation.components.PrimaryButton
+import com.yertaypert.foodrescue.presentation.components.SheetHeader
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.activityCountdownLabel
@@ -51,25 +52,13 @@ internal fun PickupDetailsSheet(
     var mapsUnavailable by rememberSaveable { mutableStateOf(false) }
     val type = MaterialTheme.typography
     val colors = MaterialTheme.colorScheme
-    val busy by rememberUpdatedState(cancelling)
-    ModalBottomSheet(
-        onDismissRequest = { if (!cancelling) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true,
-            confirmValueChange = { it != SheetValue.Hidden || !busy }),
-        containerColor = colors.surface
-    ) {
+    FoodRescueBottomSheet(onDismiss, dismissible = !cancelling) {
         Column(
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Pickup details", Modifier.weight(1f).semantics { heading() },
-                    style = type.headlineMedium, fontWeight = FontWeight.Bold)
-                FilledTonalIconButton(onClick = onDismiss, enabled = !cancelling) {
-                    Icon(Icons.Outlined.Close, "Close pickup details")
-                }
-            }
+            SheetHeader("Pickup details", "Close pickup details", onDismiss, enabled = !cancelling)
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 ReservationBadge(reservation.status)
                 Text(reservation.title, style = type.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -83,7 +72,7 @@ internal fun PickupDetailsSheet(
             }
             AddressRow(address, id in state.addressErrors, onRetryAddress)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Button(
+                PrimaryButton(
                     modifier = Modifier.fillMaxWidth(),
                     enabled = address != null && !cancelling,
                     onClick = {

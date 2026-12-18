@@ -1,8 +1,8 @@
 package com.yertaypert.foodrescue.presentation.components
 
 import android.Manifest
-import android.content.pm.PackageManager
 import android.app.Activity
+import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -265,12 +265,10 @@ private fun AddressPanel(
                 saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 AddressCredits(usesGeoapify, map = true)
             }
-            Button(
+            PrimaryButton(
                 onClick = onConfirm,
                 enabled = !saving && draft.canSave(business),
-                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
-                shape = MaterialTheme.shapes.large,
-                contentPadding = PaddingValues(Spacing.md)
+                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm)
             ) {
                 Text(if (saving) "Saving…" else "Confirm address", style = MaterialTheme.typography.titleMedium)
             }

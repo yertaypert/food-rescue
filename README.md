@@ -20,6 +20,12 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 - View loading, empty, and retry states in the feed.
 - Receive Firebase Cloud Messaging notifications. Firebase Analytics records screen views and successful reservations.
 
+### Appearance and navigation
+
+The orange bag and leaf mark appears on the launcher and splash screen. The splash follows the device theme. After startup, the app uses the preference in **Profile → Settings → Appearance**, including when you sign out.
+
+Account choices, appearance, addresses, photo sources, pickup scheduling and pickup details open in bottom sheets. Swipe down or use the close button to dismiss a sheet. Confirmation dialogs still require an explicit action. Empty screens use illustrations and offer relevant actions such as **Refresh**, **Clear filters** or **Browse food**.
+
 ### My Listings
 
 - Tap the floating **New listing** button on either tab. Fill in **Food details**, **Pickup location** and **Pickup time**, then tap **Publish free listing** to return to **Active**.
@@ -174,7 +180,7 @@ app/src/main/java/com/yertaypert/foodrescue/
     ├── components/                 # Reusable composables (cards, chips, banners, ...)
     ├── screens/                    # Feed, detail, account, Activity, and My Listings
     ├── util/                       # Shared validation + auth error messages
-    └── theme/                      # Color, typography, spacing
+    └── theme/                      # Colors, typography, shapes, dimensions and motion
 ```
 
 ## Architecture (MVVM)

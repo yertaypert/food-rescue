@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.yertaypert.foodrescue.presentation.components.ListingPhotoLoader
 import com.yertaypert.foodrescue.presentation.components.LocalPhotoLoader
 import android.content.Intent
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import android.os.Bundle
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
@@ -55,6 +56,7 @@ class MainActivity : ComponentActivity() {
     private val tag = "MainActivity"
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handleNotification(intent)
         enableEdgeToEdge()

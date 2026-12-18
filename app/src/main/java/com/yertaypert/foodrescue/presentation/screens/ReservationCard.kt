@@ -1,6 +1,8 @@
 package com.yertaypert.foodrescue.presentation.screens
 
 import android.graphics.Bitmap
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -24,6 +26,8 @@ import androidx.compose.ui.unit.dp
 import com.yertaypert.foodrescue.domain.model.*
 import com.yertaypert.foodrescue.presentation.components.LocalPhotoLoader
 import com.yertaypert.foodrescue.presentation.theme.*
+import com.yertaypert.foodrescue.presentation.theme.Dimensions
+import com.yertaypert.foodrescue.presentation.theme.FadeMillis
 
 @Composable
 internal fun ReservationCard(
@@ -32,12 +36,13 @@ internal fun ReservationCard(
     address: PickupAddress?,
     addressError: Boolean,
     onRetryAddress: () -> Unit,
-    onDetails: () -> Unit
+    onDetails: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val active = reservation.status == ReservationStatus.Reserved
     val colors = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    OutlinedCard(shape = MaterialTheme.shapes.large) {
+    OutlinedCard(modifier = modifier, shape = MaterialTheme.shapes.large) {
         Column(
             Modifier.fillMaxWidth()
                 .then(if (active) Modifier.clickable(onClickLabel = "Pickup details", onClick = onDetails) else Modifier)
@@ -75,7 +80,7 @@ private fun ReservationThumbnail(listingId: String) {
     val loader = LocalPhotoLoader.current
     var photo by remember(listingId, loader) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(listingId, loader) { photo = loader?.load(listingId) }
-    Surface(Modifier.size(88.dp), shape = MaterialTheme.shapes.medium,
+    Surface(Modifier.size(Dimensions.thumbnail), shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh) {
         val image = photo
         if (image == null) {
@@ -92,7 +97,7 @@ internal fun ReservationBadge(status: ReservationStatus) {
     val colors = MaterialTheme.colorScheme
     val accent = when (status) {
         ReservationStatus.Reserved -> colors.primary
-        ReservationStatus.PickedUp -> PickupGreen
+        ReservationStatus.PickedUp -> MaterialTheme.colorScheme.tertiary
         ReservationStatus.Cancelled -> colors.error
         ReservationStatus.Expired -> colors.outline
     }
@@ -102,11 +107,12 @@ internal fun ReservationBadge(status: ReservationStatus) {
 @Composable
 internal fun StatusBadge(label: String, accent: Color) {
     val colors = MaterialTheme.colorScheme
-    Surface(shape = CircleShape, color = accent.copy(alpha = .18f), contentColor = colors.onSurface) {
+    val tint = animateColorAsState(accent, tween(FadeMillis), label = "Status").value
+    Surface(shape = CircleShape, color = tint.copy(alpha = .18f), contentColor = colors.onSurface) {
         Row(Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             verticalAlignment = Alignment.CenterVertically) {
-            Surface(Modifier.size(8.dp), shape = CircleShape, color = accent) {}
+            Surface(Modifier.size(8.dp), shape = CircleShape, color = tint) {}
             Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }

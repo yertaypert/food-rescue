@@ -31,7 +31,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yertaypert.foodrescue.presentation.components.AuthChoiceDialog
+import com.yertaypert.foodrescue.presentation.components.AuthChoiceSheet
 import com.yertaypert.foodrescue.presentation.components.AuthFooter
 import com.yertaypert.foodrescue.presentation.components.AuthHeader
 import com.yertaypert.foodrescue.presentation.components.AuthSubmitButton
@@ -145,7 +145,7 @@ fun LoginScreen(
     }
 
     if (uiState.isAuthDialogVisible) {
-        AuthChoiceDialog(
+        AuthChoiceSheet(
             onDismiss = onDismissAuthDialog,
             onRegisterUser = {
                 onDismissAuthDialog()

@@ -6,6 +6,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,31 +19,33 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.tooling.preview.PreviewLightDark
-import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yertaypert.foodrescue.presentation.components.ListingPhoto
 import com.yertaypert.foodrescue.data.local.SampleData
 import com.yertaypert.foodrescue.presentation.AccountAccess
-import com.yertaypert.foodrescue.presentation.components.AuthChoiceDialog
+import com.yertaypert.foodrescue.presentation.components.AuthChoiceSheet
+import com.yertaypert.foodrescue.presentation.components.EmptyArt
 import com.yertaypert.foodrescue.presentation.components.EmptyState
-import com.yertaypert.foodrescue.presentation.theme.PickupGreen
+import com.yertaypert.foodrescue.presentation.components.ListingPhoto
+import com.yertaypert.foodrescue.presentation.components.PrimaryButton
+import com.yertaypert.foodrescue.presentation.theme.FadeMillis
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
@@ -87,14 +93,14 @@ fun DetailScreen(
                     Column(Modifier.navigationBarsPadding().windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
                         HorizontalDivider()
-                        if (success.isClaimed) {
+                        AnimatedVisibility(success.isClaimed, enter = fadeIn(tween(FadeMillis)), exit = fadeOut(tween(FadeMillis))) {
                             Row(
                                 Modifier.padding(horizontal = Spacing.md).padding(top = Spacing.sm)
                                     .semantics { liveRegion = LiveRegionMode.Polite },
                                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(Icons.Outlined.CheckCircle, null, tint = PickupGreen)
+                                Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.tertiary)
                                 Text("Pickup reserved", style = type.titleMedium)
                             }
                         }
@@ -118,7 +124,7 @@ fun DetailScreen(
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
-                        Button(
+                        PrimaryButton(
                             onClick = {
                                 when {
                                     success.reservationId != null -> onViewPickup(success.reservationId)
@@ -168,7 +174,8 @@ fun DetailScreen(
             ) {
                 EmptyState(
                     title = "Listing not found",
-                    message = "It may have been claimed or removed."
+                    message = "It may have been claimed or removed.",
+                    art = EmptyArt.Missing
                 )
             }
 
@@ -180,7 +187,7 @@ fun DetailScreen(
     }
 
     if (success?.isAuthDialogVisible == true && access == AccountAccess.Guest) {
-        AuthChoiceDialog(
+        AuthChoiceSheet(
             onDismiss = onDismissAuthDialog,
             onRegisterUser = { onDismissAuthDialog(); onRegisterUser() },
             onRegisterGiver = { onDismissAuthDialog(); onRegisterGiver() },
@@ -381,7 +388,7 @@ private fun DetailError(
         verticalArrangement = Arrangement.Center
     ) {
         Text(message)
-        Button(onClick = onRetry) { Text("Try again") }
+        PrimaryButton(onClick = onRetry) { Text("Try again") }
     }
 }
 

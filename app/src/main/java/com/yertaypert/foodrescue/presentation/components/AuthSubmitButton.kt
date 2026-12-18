@@ -1,7 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -19,7 +18,7 @@ fun AuthSubmitButton(
     modifier: Modifier = Modifier,
     colors: ButtonColors = ButtonDefaults.buttonColors()
 ) {
-    Button(
+    PrimaryButton(
         onClick = onClick,
         enabled = !isLoading,
         modifier = modifier,

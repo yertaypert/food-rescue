@@ -1,64 +1,35 @@
 package com.yertaypert.foodrescue.presentation.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 
-private val LightColorScheme = lightColorScheme(
-    primary = FoodOrange,
-    onPrimary = FoodWhite,
-    primaryContainer = FoodOrangeLight,
-
-    secondary = FoodOrangeDark,
-    onSecondary = FoodWhite,
-    secondaryContainer = FoodOrange,
-
-    tertiary = FoodOrangeLight,
-    onTertiary = FoodText,
-    tertiaryContainer = FoodBackground,
-
-    background = FoodBackground,
-    onBackground = FoodText,
-
-    surface = FoodWhite,
-    onSurface = FoodText
+private val FoodShapes = Shapes(
+    extraSmall = RoundedCornerShape(12.dp), // Material text fields
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
-private val DarkColorScheme = darkColorScheme(
-    primary = FoodOrange,
-    onPrimary = FoodWhite,
-    primaryContainer = FoodOrangeDark,
 
-    secondary = FoodOrangeDark,
-    onSecondary = FoodWhite,
-    secondaryContainer = FoodOrange,
-
-    tertiary = FoodOrangeLight,
-    onTertiary = FoodText,
-    tertiaryContainer = FoodBackground,
-
-    background = FoodText,
-    onBackground = FoodWhite,
-
-    surface = FoodText,
-    onSurface = FoodWhite
-)
+internal object Dimensions {
+    val primaryAction = 52.dp
+    val thumbnail = 88.dp
+    val illustration = 120.dp
+}
 
 @Composable
 fun FoodRescueTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) {
-        DarkColorScheme
-    } else {
-        LightColorScheme
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme,
         typography = Typography,
+        shapes = FoodShapes,
         content = content
     )
 }

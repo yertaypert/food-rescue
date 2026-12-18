@@ -1,5 +1,7 @@
 package com.yertaypert.foodrescue.presentation
 
+import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -30,6 +32,7 @@ import androidx.navigation.navArgument
 import com.yertaypert.foodrescue.presentation.screens.BusinessSignUpRoute
 import com.yertaypert.foodrescue.presentation.screens.ClaimsRoute
 import com.yertaypert.foodrescue.presentation.screens.DetailRoute
+import com.yertaypert.foodrescue.presentation.screens.EditProfileRoute
 import com.yertaypert.foodrescue.presentation.screens.FeedRoute
 import com.yertaypert.foodrescue.presentation.screens.FeedViewModel
 import com.yertaypert.foodrescue.presentation.screens.LoginRoute
@@ -37,13 +40,14 @@ import com.yertaypert.foodrescue.presentation.screens.MyListingsRoute
 import com.yertaypert.foodrescue.presentation.screens.MyListingsViewModel
 import com.yertaypert.foodrescue.presentation.screens.NewListingRoute
 import com.yertaypert.foodrescue.presentation.screens.NotificationsRoute
-import com.yertaypert.foodrescue.presentation.screens.NotificationsViewModel
 import com.yertaypert.foodrescue.presentation.screens.NotificationsUiState
+import com.yertaypert.foodrescue.presentation.screens.NotificationsViewModel
 import com.yertaypert.foodrescue.presentation.screens.ProfileRoute
 import com.yertaypert.foodrescue.presentation.screens.ProfileViewModel
-import com.yertaypert.foodrescue.presentation.screens.EditProfileRoute
 import com.yertaypert.foodrescue.presentation.screens.SettingsRoute
 import com.yertaypert.foodrescue.presentation.screens.SignUpRoute
+import com.yertaypert.foodrescue.presentation.theme.FadeMillis
+import com.yertaypert.foodrescue.presentation.theme.MoveMillis
 import com.yertaypert.foodrescue.presentation.util.rememberNotificationPermissionRequest
 
 object Routes {
@@ -130,10 +134,11 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
         }
     }
 
+    val tabs = setOf(Routes.FEED, Routes.CLAIMS, Routes.MY_LISTINGS)
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            if (route in setOf(Routes.FEED, Routes.CLAIMS, Routes.MY_LISTINGS)) {
+            if (route in tabs) {
                 NavigationBar {
                     NavigationBarItem(
                         selected = route == Routes.FEED,
@@ -163,6 +168,18 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
         NavHost(
             navController = navController,
             startDestination = Routes.FEED,
+            enterTransition = {
+                val fade = fadeIn(tween(FadeMillis))
+                if (initialState.destination.route in tabs && targetState.destination.route in tabs) fade
+                else fade + slideInHorizontally(tween(MoveMillis)) { it / 14 }
+            },
+            exitTransition = { fadeOut(tween(FadeMillis)) },
+            popEnterTransition = { fadeIn(tween(FadeMillis)) },
+            popExitTransition = {
+                val fade = fadeOut(tween(FadeMillis))
+                if (initialState.destination.route in tabs && targetState.destination.route in tabs) fade
+                else fade + slideOutHorizontally(tween(MoveMillis)) { it / 14 }
+            },
             modifier = Modifier.padding(padding).consumeWindowInsets(padding)
         ) {
             composable(Routes.FEED) {

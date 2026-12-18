@@ -14,13 +14,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
 import com.yertaypert.foodrescue.domain.location.SavedAddress
+import com.yertaypert.foodrescue.presentation.components.FoodRescueBottomSheet
+import com.yertaypert.foodrescue.presentation.components.PrimaryButton
 import com.yertaypert.foodrescue.presentation.components.RemoveAddressDialog
+import com.yertaypert.foodrescue.presentation.components.SheetHeader
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -34,33 +35,10 @@ internal fun FeedLocationSheet(
     onEditAddress: (String) -> Unit,
     onRemove: (String) -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
+    FoodRescueBottomSheet(onDismiss) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-            ) {
-                Text(
-                    "Choose your location",
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                FilledTonalIconButton(
-                    onClick = onDismiss,
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface
-                    )
-                ) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Close location picker")
-                }
-            }
+            SheetHeader("Choose your location", "Close location picker", onDismiss,
+                Modifier.padding(horizontal = Spacing.md).padding(bottom = Spacing.md))
             LocationChoice(
                 title = "Use current location",
                 subtitle = "Sort by distance from this device",
@@ -98,11 +76,9 @@ internal fun FeedLocationSheet(
             )
         }
         HorizontalDivider()
-        Button(
+        PrimaryButton(
             onClick = { onEditAddress("") },
-            modifier = Modifier.fillMaxWidth().padding(Spacing.md),
-            shape = MaterialTheme.shapes.large,
-            contentPadding = PaddingValues(Spacing.md)
+            modifier = Modifier.fillMaxWidth().padding(Spacing.md)
         ) {
             Icon(Icons.Outlined.Add, contentDescription = null)
             Spacer(Modifier.width(Spacing.sm))

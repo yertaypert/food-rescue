@@ -69,7 +69,7 @@ internal fun AddressSearchOverlay(
             )
             if (results.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (manual) Button(onClick = { submit() }, enabled = query.isNotBlank() && !results.loading) {
+                if (manual) PrimaryButton(onClick = { submit() }, enabled = query.isNotBlank() && !results.loading) {
                     Text("Search")
                 }
                 results.error?.let {

@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -71,12 +72,20 @@ import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
 import com.yertaypert.foodrescue.presentation.components.CategorySelector
+import com.yertaypert.foodrescue.presentation.components.EmptyArt
+import com.yertaypert.foodrescue.presentation.components.EmptyState
+import com.yertaypert.foodrescue.presentation.components.FoodRescueBottomSheet
 import com.yertaypert.foodrescue.presentation.components.PickupWindowEditor
 import com.yertaypert.foodrescue.presentation.components.PickupWindowSelection
+import com.yertaypert.foodrescue.presentation.components.PrimaryButton
 import com.yertaypert.foodrescue.presentation.components.RemoveAddressDialog
+import com.yertaypert.foodrescue.presentation.components.SheetHeader
 import com.yertaypert.foodrescue.presentation.components.defaultPickupWindow
+import com.yertaypert.foodrescue.presentation.theme.Dimensions
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
+import com.yertaypert.foodrescue.presentation.theme.MoveMillis
 import com.yertaypert.foodrescue.presentation.theme.Spacing
+import com.yertaypert.foodrescue.presentation.theme.fadeOnChange
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 import java.time.Instant
 import java.time.LocalDateTime
@@ -170,11 +179,7 @@ private fun PhotoSourceSheet(
     onChooseGallery: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface
-    ) {
+    FoodRescueBottomSheet(onDismiss) {
         PhotoSourceSheetContent(onTakePhoto, onChooseGallery, onDismiss)
     }
 }
@@ -185,24 +190,13 @@ internal fun PhotoSourceSheetContent(
     onChooseGallery: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val colors = MaterialTheme.colorScheme
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(
-                "Food photo",
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Choose where to get the photo.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant
-            )
-        }
+        SheetHeader("Food photo", "Close photo options", onDismiss,
+            subtitle = "Choose where to get the photo.")
         PhotoSourceOption(
             title = "Take photo",
             subtitle = "Use your camera to capture the food.",
@@ -282,11 +276,7 @@ internal fun BusinessAddressBook(
             onDismiss = { editing = null; viewModel.clearAddressResult() },
             saving = state.addressBusy, saveError = state.addressError)
     } else {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
+        FoodRescueBottomSheet(onDismiss) {
             BusinessAddressBookContent(
                 state = state,
                 onRetry = { viewModel.observeAddressBook(userId, retry = true) },
@@ -314,26 +304,9 @@ internal fun ColumnScope.BusinessAddressBookContent(
 ) {
     val colors = MaterialTheme.colorScheme
     val selecting = onSelect != null
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(
-                "Pickup addresses",
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Reuse these storefronts when posting a new listing.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant
-            )
-        }
-        TextButton(onClick = onDismiss) { Text("Done") }
-    }
+    SheetHeader("Pickup addresses", "Close pickup addresses", onDismiss,
+        modifier = Modifier.padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
+        subtitle = "Reuse these storefronts when posting a new listing.")
     Column(
         Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.md),
@@ -390,12 +363,10 @@ internal fun ColumnScope.BusinessAddressBookContent(
     }
     if (state.addressBookStatus == PickupAddressBookStatus.Ready) {
         HorizontalDivider()
-        Button(
+        PrimaryButton(
             onClick = onAdd,
             enabled = !state.addressBusy,
-            modifier = Modifier.fillMaxWidth().padding(Spacing.md),
-            shape = MaterialTheme.shapes.large,
-            contentPadding = PaddingValues(Spacing.md)
+            modifier = Modifier.fillMaxWidth().padding(Spacing.md)
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(Modifier.width(Spacing.sm))
@@ -406,30 +377,8 @@ internal fun ColumnScope.BusinessAddressBookContent(
 
 @Composable
 private fun EmptyAddressBook() {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-    ) {
-        Box(
-            Modifier.background(colors.surfaceContainerHigh, CircleShape).padding(Spacing.md),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Outlined.Storefront, contentDescription = null,
-                modifier = Modifier.size(Spacing.lg), tint = colors.onSurfaceVariant
-            )
-        }
-        Text("No pickup addresses yet", style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold)
-        Text(
-            "Add a storefront to reuse it on new listings.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
+    EmptyState("No pickup addresses yet",
+        "Add a storefront to reuse it on new listings.", EmptyArt.Address)
 }
 
 @Composable
@@ -576,7 +525,7 @@ internal fun MyListingsScreen(
             val listings = if (past) state.past else state.active
             LazyColumn(
                 state = if (past) pastList else activeList,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().fadeOnChange(past),
                 contentPadding = PaddingValues(start = Spacing.md, end = Spacing.md,
                     bottom = if (canPublish) Spacing.lg * 4 else Spacing.md),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
@@ -599,20 +548,17 @@ internal fun MyListingsScreen(
                             }
                         }
                         if (listings.isEmpty()) item {
-                            Column(Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                                Text(if (past) "No past listings" else "No active listings",
-                                    style = MaterialTheme.typography.titleLarge)
-                                if (past) Text("Picked up, withdrawn and expired listings will appear here.")
-                                else if (canPublish) Text("Tap New listing to share food for pickup.")
-                            }
+                            if (past) EmptyState("No past listings",
+                                "Picked up, withdrawn and expired listings will appear here.", EmptyArt.Completed)
+                            else EmptyState("No active listings",
+                                if (canPublish) "Tap New listing to share food for pickup." else null, EmptyArt.OpenBox)
                         }
                         items(listings, key = { it.id }) { listing ->
                             LaunchedEffect(listing.id) { onLoadListingPickupAddress(listing.id, false) }
                             val reservationId = listing.activeReservationId
                             BusinessListingCard(
                                 listing, state.now, state.listingPickupAddresses[listing.id],
+                                modifier = Modifier.animateItem(placementSpec = tween(MoveMillis)),
                                 onRetry = { onLoadListingPickupAddress(listing.id, true) }
                             ) {
                                 if (listing.isAvailable(state.now)) {
@@ -622,7 +568,7 @@ internal fun MyListingsScreen(
                                 } else if (reservationId != null && listing.canConfirmPickup(state.now) &&
                                     state.pickupConfirmation?.let { it.reservationId == reservationId && it.error == null } != true
                                 ) {
-                                    Button(enabled = !state.busy, onClick = {
+                                    PrimaryButton(enabled = !state.busy, onClick = {
                                         onOpenConfirmation()
                                         pendingReservationId = reservationId
                                     }) { Text("Confirm pickup") }
@@ -801,9 +747,10 @@ internal fun PhotoField(
                     color = colors.onSurfaceVariant)
             } else {
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.large,
                     onClick = onChoosePhoto,
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Dimensions.primaryAction)
                 ) {
                     Icon(Icons.Outlined.AddAPhoto, contentDescription = null)
                     Spacer(Modifier.width(Spacing.sm))
@@ -847,9 +794,10 @@ internal fun PhotoField(
             }
             if (!photo.processing) {
                 OutlinedButton(
+                    shape = MaterialTheme.shapes.large,
                     onClick = onChoosePhoto,
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier.fillMaxWidth().heightIn(min = Dimensions.primaryAction)
                 ) {
                     Icon(Icons.Outlined.CameraAlt, contentDescription = null)
                     Spacer(Modifier.width(Spacing.sm))
@@ -964,7 +912,7 @@ internal fun ListingForm(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (!state.approved) Text("This account is no longer approved to publish.")
-                Button(modifier = Modifier.fillMaxWidth(), enabled = enabled && !photo.processing && address != null && pickup != null && !instructionsTooLong, onClick = {
+                PrimaryButton(modifier = Modifier.fillMaxWidth(), enabled = enabled && !photo.processing && address != null && pickup != null && !instructionsTooLong, onClick = {
                     val window = pickup
                     if (address != null && window != null) {
                         val result = onPublish(

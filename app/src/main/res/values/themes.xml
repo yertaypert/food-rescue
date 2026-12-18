@@ -1,5 +1,11 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <style name="Theme.FoodRescue" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_surface</item>
+    </style>
 
-    <style name="Theme.FoodRescue" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.FoodRescue.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/launch_surface</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="postSplashScreenTheme">@style/Theme.FoodRescue</item>
+    </style>
 </resources>

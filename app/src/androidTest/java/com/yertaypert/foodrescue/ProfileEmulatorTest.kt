@@ -100,7 +100,7 @@ class ProfileEmulatorTest {
                 waitFor(hasText("My addresses"))
                 compose.onNodeWithText("My addresses").performClick()
                 compose.onNodeWithText("Add address").assertExists()
-                compose.onNodeWithText("Done").performClick()
+                compose.onNodeWithContentDescription("Close saved addresses").performClick()
                 compose.onNodeWithContentDescription("Edit profile").performClick()
                 waitFor(hasSetTextAction())
                 compose.onNode(hasSetTextAction()).performTextReplacement("Aida Karim")
@@ -140,7 +140,7 @@ class ProfileEmulatorTest {
                 waitFor(hasText("Café · Approved"))
                 compose.onNodeWithText("Pickup addresses").performScrollTo().performClick()
                 waitFor(hasText("Add pickup address"))
-                compose.onNodeWithText("Done").performClick()
+                compose.onNodeWithContentDescription("Close pickup addresses").performClick()
                 compose.onNodeWithText("My listings").performClick()
                 waitFor(hasText("New listing"))
             }

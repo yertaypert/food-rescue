@@ -1,6 +1,7 @@
 package com.yertaypert.foodrescue.presentation.screens
 
 import android.widget.Toast
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,17 +11,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.yertaypert.foodrescue.domain.model.Reservation
 import com.yertaypert.foodrescue.domain.model.PickupAddress
+import com.yertaypert.foodrescue.domain.model.Reservation
 import com.yertaypert.foodrescue.domain.model.ReservationStatus
+import com.yertaypert.foodrescue.presentation.components.EmptyArt
+import com.yertaypert.foodrescue.presentation.components.EmptyState
+import com.yertaypert.foodrescue.presentation.components.PrimaryButton
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
+import com.yertaypert.foodrescue.presentation.theme.MoveMillis
 import com.yertaypert.foodrescue.presentation.theme.Spacing
+import com.yertaypert.foodrescue.presentation.theme.fadeOnChange
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
 import com.yertaypert.foodrescue.presentation.util.activityCountdownLabel
 
@@ -98,7 +103,7 @@ fun ActivityScreen(
             val reservations = if (history) state.past else state.upcoming
             LazyColumn(
                 state = if (history) historyList else upcomingList,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().fadeOnChange(history),
                 contentPadding = PaddingValues(Spacing.md),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
@@ -106,21 +111,16 @@ fun ActivityScreen(
                     state.loading -> item { CircularProgressIndicator() }
                     state.loadError -> item { PickupError("Could not load your pickups.", onRetry) }
                     reservations.isEmpty() -> item {
-                        Column(Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            if (history) {
-                                Text("No pickup history", style = MaterialTheme.typography.titleLarge)
-                                Text("Completed, cancelled and expired pickups will appear here.")
-                            } else {
-                                Text("No upcoming pickups", style = MaterialTheme.typography.titleLarge)
-                                Text("Reserve a free listing to see its pickup details here.")
-                                Button(onClick = onBrowse) { Text("Browse food") }
-                            }
+                        if (history) EmptyState("No pickup history",
+                            "Completed, cancelled and expired pickups will appear here.", EmptyArt.History)
+                        else EmptyState("No upcoming pickups",
+                            "Reserve a free listing to see its pickup details here.", EmptyArt.Upcoming) {
+                            PrimaryButton(onClick = onBrowse) { Text("Browse food") }
                         }
                     }
                     else -> items(reservations, key = { it.id }) { reservation ->
                         ReservationCard(
+                            modifier = Modifier.animateItem(placementSpec = tween(MoveMillis)),
                             reservation = reservation,
                             countdown = if (!history && showPickupCountdown)
                                 reservation.activityCountdownLabel(state.now) else null,

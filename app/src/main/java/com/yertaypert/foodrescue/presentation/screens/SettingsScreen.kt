@@ -27,6 +27,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.repository.Appearance
+import com.yertaypert.foodrescue.presentation.components.FoodRescueBottomSheet
+import com.yertaypert.foodrescue.presentation.components.SheetHeader
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
@@ -71,10 +73,11 @@ fun SettingsScreen(
             }
         }
     }
-    if (chooseTheme) AlertDialog(
-        onDismissRequest = { chooseTheme = false },
-        title = { Text("Appearance") },
-        text = {
+    if (chooseTheme) FoodRescueBottomSheet(onDismiss = { chooseTheme = false }) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            SheetHeader("Appearance", "Close appearance", { chooseTheme = false })
             val colors = MaterialTheme.colorScheme
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Appearance.entries.forEach { mode ->
@@ -113,8 +116,6 @@ fun SettingsScreen(
                     }
                 }
             }
-        },
-        confirmButton = {
             OutlinedButton(
                 onClick = { chooseTheme = false },
                 modifier = Modifier.fillMaxWidth(),
@@ -122,7 +123,7 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(Spacing.md)
             ) { Text("Cancel", style = MaterialTheme.typography.titleMedium) }
         }
-    )
+    }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
         icon = {

@@ -17,10 +17,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -29,7 +25,12 @@ import com.yertaypert.foodrescue.domain.location.FeedLocationPreference
 import com.yertaypert.foodrescue.domain.model.AccountType
 import com.yertaypert.foodrescue.domain.model.UserProfile
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
+import com.yertaypert.foodrescue.presentation.components.EmptyArt
+import com.yertaypert.foodrescue.presentation.components.EmptyState
+import com.yertaypert.foodrescue.presentation.components.FoodRescueBottomSheet
+import com.yertaypert.foodrescue.presentation.components.PrimaryButton
 import com.yertaypert.foodrescue.presentation.components.SavedAddressRow
+import com.yertaypert.foodrescue.presentation.components.SheetHeader
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
@@ -83,11 +84,7 @@ private fun MyAddresses(feed: FeedViewModel, onDismiss: () -> Unit) {
                 editing = null
             }, onDismiss = { editing = null })
     } else {
-        ModalBottomSheet(
-            onDismissRequest = onDismiss,
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
+        FoodRescueBottomSheet(onDismiss) {
             MyAddressesContent(
                 preference = saved,
                 activeMode = location.activeMode,
@@ -115,34 +112,9 @@ internal fun ColumnScope.MyAddressesContent(
     onDismiss: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
-        verticalAlignment = Alignment.Top,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(
-                "My addresses",
-                Modifier.semantics { heading() },
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Saved on this device and shared by everyone who uses it.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant
-            )
-        }
-        FilledTonalIconButton(
-            onClick = onDismiss,
-            colors = IconButtonDefaults.filledTonalIconButtonColors(
-                containerColor = colors.surfaceContainerHigh,
-                contentColor = colors.onSurface
-            )
-        ) {
-            Icon(Icons.Outlined.Close, contentDescription = "Close saved addresses")
-        }
-    }
+    SheetHeader("My addresses", "Close saved addresses", onDismiss,
+        modifier = Modifier.padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
+        subtitle = "Saved on this device and shared by everyone who uses it.")
     Column(
         Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.md),
@@ -163,11 +135,9 @@ internal fun ColumnScope.MyAddressesContent(
         }
     }
     HorizontalDivider()
-    Button(
+    PrimaryButton(
         onClick = onAdd,
-        modifier = Modifier.fillMaxWidth().padding(Spacing.md),
-        shape = MaterialTheme.shapes.large,
-        contentPadding = PaddingValues(Spacing.md)
+        modifier = Modifier.fillMaxWidth().padding(Spacing.md)
     ) {
         Icon(Icons.Outlined.Add, contentDescription = null)
         Spacer(Modifier.width(Spacing.sm))
@@ -177,30 +147,8 @@ internal fun ColumnScope.MyAddressesContent(
 
 @Composable
 private fun EmptyAddresses() {
-    val colors = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
-    ) {
-        Box(
-            Modifier.background(colors.surfaceContainerHigh, CircleShape).padding(Spacing.md),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                Icons.Outlined.LocationOn, contentDescription = null,
-                modifier = Modifier.size(Spacing.lg), tint = colors.onSurfaceVariant
-            )
-        }
-        Text("No saved addresses yet", style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold)
-        Text(
-            "Save a home, work or favorite pickup spot to find nearby food faster.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = colors.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
-    }
+    EmptyState("No saved addresses yet",
+        "Save a home, work or favorite pickup spot to find nearby food faster.", EmptyArt.Address)
 }
 
 @Composable

@@ -10,6 +10,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.model.AccountType
 import com.yertaypert.foodrescue.domain.model.UserProfile
+import com.yertaypert.foodrescue.presentation.components.PrimaryButton
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
@@ -87,7 +88,7 @@ fun EditProfileScreen(
                     enabled = !state.saving, isError = state.name.isBlank())
             }
             (state.fieldError ?: state.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
+            PrimaryButton(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
                 Text(if (state.saving) "Saving…" else "Save changes")
             }
         }

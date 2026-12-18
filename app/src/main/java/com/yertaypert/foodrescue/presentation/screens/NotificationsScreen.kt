@@ -16,12 +16,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
-import com.yertaypert.foodrescue.presentation.util.rememberNotificationSettings
 import com.yertaypert.foodrescue.domain.notifications.InboxNotification
 import com.yertaypert.foodrescue.domain.notifications.NotificationType
+import com.yertaypert.foodrescue.presentation.components.EmptyArt
+import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
+import com.yertaypert.foodrescue.presentation.util.rememberNotificationSettings
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -87,10 +89,7 @@ fun NotificationsScreen(
                 }
                 state.loadError -> item { PickupError("Could not load notifications.", onRetry) }
                 groups.isEmpty() -> item {
-                    Column(Modifier.fillMaxWidth().padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(Icons.Outlined.NotificationsNone, null, tint = MaterialTheme.colorScheme.primary)
-                        Text("You're all caught up", Modifier.padding(Spacing.sm), style = MaterialTheme.typography.titleMedium)
-                    }
+                    EmptyState("You're all caught up", null, EmptyArt.Bell)
                 }
                 else -> {
                     if (state.writeError) item {

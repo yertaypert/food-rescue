@@ -1,14 +1,81 @@
 package com.yertaypert.foodrescue.presentation.theme
 
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-val FoodOrange = Color(0xFFFF6B35)
-val FoodOrangeDark = Color(0xFFE85D04)
-val FoodOrangeLight = Color(0xFFFFE5D9)
+internal val LightColorScheme = lightColorScheme(
+    primary = Color(0xFFAC3900),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFFFE0CF),
+    onPrimaryContainer = Color(0xFF732500),
+    inversePrimary = Color(0xFFFFA97D),
+    secondary = Color(0xFF794931),
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFF8E2D5),
+    onSecondaryContainer = Color(0xFF462716),
+    tertiary = Color(0xFF216744),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFD8F1DD),
+    onTertiaryContainer = Color(0xFF11462E),
+    background = Color(0xFFFFFAF5),
+    onBackground = Color(0xFF261C17),
+    surface = Color(0xFFFFFFFF),
+    onSurface = Color(0xFF261C17),
+    surfaceVariant = Color(0xFFF4E6DC),
+    onSurfaceVariant = Color(0xFF625249),
+    surfaceDim = Color(0xFFF0DFD4),
+    surfaceBright = Color(0xFFFFFFFF),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFFFF7F1),
+    surfaceContainer = Color(0xFFFBF0E8),
+    surfaceContainerHigh = Color(0xFFF6E8DE),
+    surfaceContainerHighest = Color(0xFFEFDFD3),
+    surfaceTint = Color(0xFFAC3900),
+    inverseSurface = Color(0xFF372C26),
+    inverseOnSurface = Color(0xFFFFF4EB),
+    outline = Color(0xFF826D60),
+    outlineVariant = Color(0xFFD9C6B9),
+    error = Color(0xFFB3261E),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDFDA),
+    onErrorContainer = Color(0xFF700B08)
+)
 
-val FoodWhite = Color(0xFFFFFFFF)
-val FoodBackground = Color(0xFFFFFBF8)
-
-val FoodText = Color(0xFF292929)
-val FoodTextSecondary = Color(0xFF6B6B6B)
-internal val PickupGreen = Color(0xFF217747)
+internal val DarkColorScheme = darkColorScheme(
+    primary = Color(0xFFFFA97D),
+    onPrimary = Color(0xFF542000),
+    primaryContainer = Color(0xFF76300B),
+    onPrimaryContainer = Color(0xFFFFE4D5),
+    inversePrimary = Color(0xFFAA3900),
+    secondary = Color(0xFFF2BA9D),
+    onSecondary = Color(0xFF452313),
+    secondaryContainer = Color(0xFF583C2D),
+    onSecondaryContainer = Color(0xFFFFE8D9),
+    tertiary = Color(0xFF8ADBA9),
+    onTertiary = Color(0xFF003920),
+    tertiaryContainer = Color(0xFF164E35),
+    onTertiaryContainer = Color(0xFFC2F7D6),
+    background = Color(0xFF1B1714),
+    onBackground = Color(0xFFFFF3EA),
+    surface = Color(0xFF211C19),
+    onSurface = Color(0xFFFFF3EA),
+    surfaceVariant = Color(0xFF493D36),
+    onSurfaceVariant = Color(0xFFE1CFC3),
+    surfaceDim = Color(0xFF1B1714),
+    surfaceBright = Color(0xFF443832),
+    surfaceContainerLowest = Color(0xFF14100E),
+    surfaceContainerLow = Color(0xFF27211D),
+    surfaceContainer = Color(0xFF302822),
+    surfaceContainerHigh = Color(0xFF3B312B),
+    surfaceContainerHighest = Color(0xFF463A32),
+    surfaceTint = Color(0xFFFFA97D),
+    inverseSurface = Color(0xFFF8E9DD),
+    inverseOnSurface = Color(0xFF342820),
+    outline = Color(0xFFB49F92),
+    outlineVariant = Color(0xFF65554B),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF8C1D18),
+    onErrorContainer = Color(0xFFFFE1DD)
+)
