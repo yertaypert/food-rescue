@@ -18,9 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,7 +57,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
-import com.yertaypert.foodrescue.presentation.components.SavedAddressRow
 import com.yertaypert.foodrescue.presentation.components.CategoryChip
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.components.EndingSoonCard
@@ -287,7 +283,7 @@ fun FeedRoute(
         )
     }
     if (showLocationPicker) {
-        LocationPicker(
+        FeedLocationSheet(
             location = location,
             onDismiss = { showLocationPicker = false },
             onUseCurrent = {
@@ -320,38 +316,6 @@ fun FeedRoute(
             onDismiss = { editingAddressId = null; showLocationPicker = true }
         )
     }
-}
-
-@Composable
-private fun LocationPicker(
-    location: FeedLocationUiState,
-    onDismiss: () -> Unit,
-    onUseCurrent: () -> Unit,
-    onUseSaved: (String) -> Unit,
-    onAllAlmaty: () -> Unit,
-    onEditAddress: (String) -> Unit,
-    onRemove: (String) -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Feed location") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                TextButton(onClick = onUseCurrent) { Text("Use current location") }
-                TextButton(onClick = onAllAlmaty) { Text("All Almaty") }
-                location.preference.addresses.forEach { address ->
-                    key(address.id) {
-                        SavedAddressRow(address, onEdit = { onEditAddress(address.id) },
-                            onRemove = { onRemove(address.id) }, onSelect = { onUseSaved(address.id) },
-                            selected = location.activeMode == FeedLocationMode.SavedAddress &&
-                                location.preference.selectedId == address.id)
-                    }
-                }
-                TextButton(onClick = { onEditAddress("") }) { Text("Add address") }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
-    )
 }
 
 @Composable

@@ -35,8 +35,25 @@ internal fun SavedAddressRow(
             TextButton(onClick = { confirmRemoval = true }, enabled = enabled) { Text("Remove") }
         }
     }
-    if (confirmRemoval) AlertDialog(onDismissRequest = { confirmRemoval = false },
-        title = { Text("Remove this saved address?") }, text = { Text(address.title) },
-        confirmButton = { TextButton(onClick = { confirmRemoval = false; onRemove() }, enabled = enabled) { Text("Remove") } },
-        dismissButton = { TextButton(onClick = { confirmRemoval = false }) { Text("Cancel") } })
+    if (confirmRemoval) {
+        RemoveAddressDialog(address, onDismiss = { confirmRemoval = false }, onRemove = onRemove, enabled = enabled)
+    }
+}
+
+@Composable
+internal fun RemoveAddressDialog(
+    address: SavedAddress,
+    onDismiss: () -> Unit,
+    onRemove: () -> Unit,
+    enabled: Boolean = true
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Remove this saved address?") },
+        text = { Text(address.title) },
+        confirmButton = {
+            TextButton(onClick = { onDismiss(); onRemove() }, enabled = enabled) { Text("Remove") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
 }
