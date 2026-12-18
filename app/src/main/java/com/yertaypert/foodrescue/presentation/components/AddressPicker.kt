@@ -1,56 +1,43 @@
 package com.yertaypert.foodrescue.presentation.components
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
+import android.Manifest
+import android.content.pm.PackageManager
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.LinkAnnotation
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withLink
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
-import com.yertaypert.foodrescue.domain.location.AddressMatch
-import com.yertaypert.foodrescue.domain.location.AddressSearch
-import com.yertaypert.foodrescue.domain.location.AlmatyAddressLookup
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.presentation.theme.Spacing
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import org.maplibre.android.geometry.LatLng
-import javax.inject.Inject
-
-@HiltViewModel
-class AddressPickerViewModel @Inject constructor(
-    internal val search: AddressSearch,
-    internal val manualLookup: AlmatyAddressLookup
-) : ViewModel()
-
-private enum class PickerPage { Search, Map, Review }
+import java.util.UUID
 
 @Composable
 internal fun AddressPicker(
@@ -62,172 +49,120 @@ internal fun AddressPicker(
     saveError: String? = null,
     viewModel: AddressPickerViewModel = hiltViewModel()
 ) {
-    val usesGeoapify = viewModel.search.usesGeoapify
-    var page by rememberSaveable { mutableStateOf(if (existing == null) PickerPage.Search else PickerPage.Review) }
-    var query by rememberSaveable { mutableStateOf("") }
-    var manual by rememberSaveable { mutableStateOf(false) }
-    var submitted by rememberSaveable { mutableStateOf("") }
-    var retry by remember { mutableStateOf(0) }
-    var matches by remember { mutableStateOf(emptyList<AddressMatch>()) }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val session = rememberSaveable { UUID.randomUUID().toString() }
+    val activity = LocalContext.current as? Activity
+    var initialized by remember(session) { mutableStateOf(false) }
+    DisposableEffect(session, viewModel) {
+        viewModel.open(session, existing, business)
+        initialized = true
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.close() }
+    }
+    if (!initialized) return
+    val draft by viewModel.state.collectAsStateWithLifecycle()
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     var label by rememberSaveable { mutableStateOf(existing?.label.orEmpty()) }
-    var address by rememberSaveable { mutableStateOf(existing?.location?.displayName.orEmpty()) }
-    var latitude by rememberSaveable { mutableStateOf(existing?.location?.latitude ?: 43.239) }
-    var longitude by rememberSaveable { mutableStateOf(existing?.location?.longitude ?: 76.945) }
-    var zoom by rememberSaveable { mutableStateOf(if (existing == null) 13.0 else 17.0) }
-    var russianAlias by rememberSaveable { mutableStateOf<String?>(null) }
-    var buildingRequired by rememberSaveable { mutableStateOf(false) }
-    var fromApproximate by rememberSaveable { mutableStateOf(false) }
-    var pin by remember { mutableStateOf<LatLng?>(null) }
-    var pinMatch by remember { mutableStateOf<AddressMatch?>(null) }
-    var pinError by remember { mutableStateOf<String?>(null) }
-    var mapError by remember { mutableStateOf(false) }
-    var mapAttempt by remember { mutableStateOf(0) }
-
-    LaunchedEffect(page, query, manual, submitted, retry) {
-        matches = emptyList()
-        loading = false
-        error = null
-        if (page != PickerPage.Search) return@LaunchedEffect
-        val text = if (manual) submitted else query.trim()
-        if (manual && text.isEmpty() || !manual && text.length < 3) return@LaunchedEffect
-        if (manual && text.none(Char::isDigit)) {
-            error = "Enter a street and building number."
-            return@LaunchedEffect
-        }
-        loading = true
-        try {
-            if (!manual) delay(350)
-            matches = if (manual) viewModel.manualLookup.search(text)
-                else viewModel.search.suggest(text)
-            if (matches.isEmpty()) error = "No matching address in Almaty."
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            error = "Address search is unavailable."
-        } finally {
-            loading = false
+    var custom by rememberSaveable { mutableStateOf(!label.equals("Home", true) && !label.equals("Work", true)) }
+    var mapFailed by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    val permission = Manifest.permission.ACCESS_COARSE_LOCATION
+    val context = LocalContext.current
+    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        if (it) viewModel.locate() else viewModel.permissionDenied()
+    }
+    fun back() {
+        if (saving) return
+        when {
+            searching -> { searching = false; viewModel.clearSearch() }
+            expanded -> expanded = false
+            else -> onDismiss()
         }
     }
-
-    LaunchedEffect(page, pin, mapError, retry) {
-        pinMatch = null
-        pinError = null
-        val point = pin ?: return@LaunchedEffect
-        if (page != PickerPage.Map || mapError) return@LaunchedEffect
-        try {
-            delay(350)
-            pinMatch = viewModel.search.reverse(point.latitude, point.longitude)
-            if (pinMatch == null) pinError = "Move the pin to an address in Almaty."
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            pinError = "Could not look up this pin."
-        }
-    }
-
-    fun review(match: AddressMatch) {
-        latitude = match.location.latitude
-        longitude = match.location.longitude
-        zoom = 17.0
-        buildingRequired = business && match.approximate
-        russianAlias = match.russianAlias
-        address = if (buildingRequired) "" else match.location.displayName
-        page = PickerPage.Review
-    }
-
-    fun openMap(approximate: Boolean = false) {
-        fromApproximate = approximate
-        mapError = false
-        pin = null
-        page = PickerPage.Map
-    }
-
-    Dialog(onDismissRequest = { if (!saving) onDismiss() },
-        properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Surface(Modifier.fillMaxSize().imePadding()) {
-            Column(Modifier.fillMaxSize().padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(when (page) {
-                    PickerPage.Search -> "Find an address in Almaty"
-                    PickerPage.Map -> "Set pin on map"
-                    PickerPage.Review -> "Confirm address"
-                }, style = MaterialTheme.typography.headlineSmall)
-                if (page == PickerPage.Map) {
-                    if (mapError) {
-                        Text("The map could not load.")
-                        TextButton(onClick = { mapError = false; mapAttempt++ }) { Text("Retry map") }
-                    } else {
-                        key(mapAttempt) {
-                            AddressMap(LatLng(latitude, longitude), zoom, usesGeoapify,
-                                onMoving = { pin = null; pinMatch = null },
-                                onIdle = { point, nextZoom ->
-                                    latitude = point.latitude
-                                    longitude = point.longitude
-                                    zoom = nextZoom
-                                    pin = point
-                                }, onError = { mapError = true }, modifier = Modifier.fillMaxWidth().weight(1f))
-                        }
-                        pinMatch?.let { AddressResult(it) }
-                            ?: Text(pinError ?: "Move the map under the pin.")
-                        if (pinError != null) TextButton(onClick = { retry++ }) { Text("Retry lookup") }
-                        Button(onClick = { pinMatch?.let { review(it.copy(approximate = fromApproximate || it.approximate)) } }, enabled = pinMatch != null) { Text("Use this pin") }
-                    }
-                    AddressCredits(usesGeoapify, map = true)
-                    TextButton(onClick = { page = PickerPage.Search }) { Text("Back to search") }
-                } else {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        if (page == PickerPage.Search) {
-                            OutlinedTextField(query, { if (it.length <= 300) { query = it; submitted = "" } },
-                                modifier = Modifier.fillMaxWidth(), singleLine = true,
-                                label = { Text(if (manual) "Street and building number" else "Search street or address") })
-                            if (manual) Button(onClick = { submitted = query.trim(); retry++ },
-                                enabled = query.isNotBlank() && !loading) { Text("Search") }
-                            if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-                            error?.let { Text(it) }
-                            if (!manual && error != null) TextButton(onClick = { retry++ }) { Text("Retry search") }
-                            matches.forEach { match ->
-                                TextButton(onClick = {
-                                    if (match.approximate) {
-                                        latitude = match.location.latitude
-                                        longitude = match.location.longitude
-                                        zoom = 16.0
-                                        openMap(approximate = true)
-                                    } else review(match)
-                                }) { AddressResult(match) }
-                            }
-                            AddressCredits(usesGeoapify, manual = manual)
-                            TextButton(onClick = { openMap() }) { Text("Set pin on map") }
-                            TextButton(onClick = { manual = !manual; submitted = "" }) {
-                                Text(if (manual) "Use address suggestions" else "Enter address manually")
-                            }
-                        } else {
-                            OutlinedTextField(address, {
-                                if (it.length <= 300) {
-                                    address = it
-                                    russianAlias = null
+    Dialog(
+        onDismissRequest = ::back,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
+            Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding()) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val panelLimit = if (expanded) maxHeight else maxHeight * 0.55f
+                    val background = if (searching) Modifier.clearAndSetSemantics {} else Modifier
+                    Column(background.fillMaxSize()) {
+                        Box(Modifier.fillMaxWidth().weight(1f)) {
+                            if (mapFailed) {
+                                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text("The map could not load.")
+                                    TextButton(onClick = { attempt++; mapFailed = false }) { Text("Retry map") }
                                 }
-                            },
-                                modifier = Modifier.fillMaxWidth(), enabled = !saving,
-                                label = { Text(if (buildingRequired) "Street and building number" else "Address") })
-                            if (buildingRequired) Text("Approximate location. Confirm the street and building number.",
-                                style = MaterialTheme.typography.bodySmall)
-                            russianAlias?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                            OutlinedTextField(label, { if (it.length <= 60) label = it },
-                                modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = !saving,
-                                label = { Text(if (business) "Location name (optional)" else "Label (optional)") })
-                            AddressCredits(usesGeoapify, manual = manual)
-                            TextButton(onClick = { page = PickerPage.Search }, enabled = !saving) { Text("Search again") }
-                            TextButton(onClick = { openMap() }, enabled = !saving) { Text("Adjust pin on map") }
-                            saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                            Button(onClick = { onSave(LocationData(latitude, longitude, address.trim()), label.trim()) },
-                                enabled = !saving && address.isNotBlank() && (!business || address.any(Char::isDigit))) {
-                                Text(if (saving) "Saving…" else "Save address")
+                            } else key(attempt) {
+                                AddressMap(
+                                    position = draft.position,
+                                    cameraRequest = draft.cameraRequest,
+                                    usesGeoapify = viewModel.usesGeoapify,
+                                    onMoving = viewModel::moving,
+                                    onIdle = viewModel::settled,
+                                    onError = {
+                                        mapFailed = true
+                                        if (draft.moving) viewModel.settled(draft.position)
+                                    },
+                                    modifier = Modifier.fillMaxSize()
+                                )
                             }
+                            Row(
+                                Modifier.fillMaxWidth().padding(Spacing.md),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Surface(onClick = ::back, enabled = !saving, shape = CircleShape, shadowElevation = Spacing.xs) {
+                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", Modifier.padding(Spacing.sm + Spacing.xs))
+                                }
+                                Surface(
+                                    onClick = { searching = true },
+                                    enabled = !saving,
+                                    modifier = Modifier.weight(1f),
+                                    shape = CircleShape,
+                                    shadowElevation = Spacing.xs
+                                ) {
+                                    Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm + Spacing.xs),
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                        Icon(Icons.Outlined.Search, null)
+                                        Text("Search for an address", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            if (!mapFailed) Surface(
+                                onClick = {
+                                    if (ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED)
+                                        viewModel.locate() else request.launch(permission)
+                                },
+                                enabled = !saving && !draft.locating && !draft.moving,
+                                modifier = Modifier.align(Alignment.BottomEnd).padding(Spacing.md),
+                                shape = CircleShape,
+                                shadowElevation = Spacing.xs
+                            ) {
+                                Box(Modifier.padding(Spacing.sm + Spacing.xs)) {
+                                    if (draft.locating) CircularProgressIndicator(Modifier.size(Spacing.lg))
+                                    else Icon(Icons.Outlined.MyLocation, "Center on current location")
+                                }
+                            }
+                            if (saving) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.2f)) {}
                         }
+                        AddressPanel(
+                            modifier = Modifier.fillMaxWidth().heightIn(max = panelLimit),
+                            draft = draft, business = business, saving = saving, saveError = saveError,
+                            expanded = expanded, onExpand = { expanded = it },
+                            label = label, onLabel = { label = it },
+                            custom = custom, onCustom = { custom = it },
+                            onAddress = viewModel::editAddress, onRetry = viewModel::retryPin,
+                            onConfirm = { onSave(draft.location(), label.trim()) },
+                            usesGeoapify = viewModel.usesGeoapify
+                        )
                     }
-                    Row { TextButton(onClick = onDismiss, enabled = !saving) { Text("Cancel") } }
+                }
+                if (searching) AddressSearchOverlay(viewModel, onBack = ::back) { match ->
+                    viewModel.select(match)
+                    searching = false
+                    expanded = false
                 }
             }
         }
@@ -235,33 +170,150 @@ internal fun AddressPicker(
 }
 
 @Composable
-internal fun AddressResult(match: AddressMatch) {
-    Column(Modifier.fillMaxWidth()) {
-        if (match.approximate) Text("Approximate", style = MaterialTheme.typography.labelSmall)
-        Text(match.location.displayName)
-        match.russianAlias?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun AddressPanel(
+    modifier: Modifier,
+    draft: AddressDraft,
+    business: Boolean,
+    saving: Boolean,
+    saveError: String?,
+    expanded: Boolean,
+    onExpand: (Boolean) -> Unit,
+    label: String,
+    onLabel: (String) -> Unit,
+    custom: Boolean,
+    onCustom: (Boolean) -> Unit,
+    onAddress: (String) -> Unit,
+    onRetry: () -> Unit,
+    onConfirm: () -> Unit,
+    usesGeoapify: Boolean
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val density = LocalDensity.current
+    val threshold = with(density) { Spacing.lg.toPx() }
+    // Keep the map viewport and pin steady while the previous address is being replaced.
+    var panelHeight by remember { mutableIntStateOf(0) }
+    val pending = draft.moving || draft.lookingUp
+    val panelSize = if (pending && panelHeight > 0) {
+        Modifier.height(with(density) { panelHeight.toDp() })
+    } else Modifier.onSizeChanged { panelHeight = it.height }
+    var drag by remember { mutableFloatStateOf(0f) }
+    fun expand(open: Boolean) {
+        keyboard?.hide()
+        onExpand(open)
+    }
+    Surface(
+        modifier = modifier.animateContentSize().then(panelSize),
+        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0),
+            bottomEnd = CornerSize(0)),
+        shadowElevation = Spacing.sm
+    ) {
+        Column(Modifier.padding(horizontal = Spacing.md)) {
+            Row(
+                Modifier.fillMaxWidth().draggable(
+                    state = rememberDraggableState { drag += it },
+                    orientation = Orientation.Vertical,
+                    onDragStarted = { drag = 0f },
+                    onDragStopped = { if (kotlin.math.abs(drag) > threshold) expand(drag < 0) }
+                ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(if (business) "Pickup address" else "Your address",
+                    Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                IconButton(onClick = { expand(!expanded) }) {
+                    if (expanded) Icon(Icons.Outlined.ExpandMore, "Collapse address details")
+                    else Icon(Icons.Outlined.ExpandLess, "Expand address details")
+                }
+            }
+            Column(
+                Modifier.weight(1f, fill = pending && panelHeight > 0).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                when {
+                    draft.moving -> Text("Release the map to set the pin")
+                    draft.lookingUp -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    draft.pinError != null -> {
+                        Text(draft.pinError, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = onRetry) { Text("Retry lookup") }
+                    }
+                    !draft.resolved -> Text("Search for an address in Almaty or move the map under the pin.")
+                    else -> {
+                        if (draft.approximate) Text(
+                            if (business) "Approximate location. Enter the street and building number."
+                            else "Approximate location. Check the pin before saving.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        if (expanded) {
+                            OutlinedTextField(draft.address, onAddress, Modifier.fillMaxWidth(), enabled = !saving,
+                                label = { Text(if (business) "Street and building number" else "Address") })
+                        } else Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            Icon(Icons.Outlined.LocationOn, null, tint = MaterialTheme.colorScheme.primary)
+                            Text(draft.address.ifBlank { if (business) "Enter street and building number" else "Enter address" },
+                                Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            IconButton(onClick = { expand(true) }, enabled = !saving) {
+                                Icon(Icons.Outlined.Edit, "Edit address")
+                            }
+                        }
+                        draft.alias?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                    }
+                }
+                draft.locationError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (draft.resolved && !draft.moving) {
+                    AddressLabels(business, label, !saving, onLabel, custom, onCustom, onExpand)
+                }
+                saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                AddressCredits(usesGeoapify, map = true)
+            }
+            Button(
+                onClick = onConfirm,
+                enabled = !saving && draft.canSave(business),
+                modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm),
+                shape = MaterialTheme.shapes.large,
+                contentPadding = PaddingValues(Spacing.md)
+            ) {
+                Text(if (saving) "Saving…" else "Confirm address", style = MaterialTheme.typography.titleMedium)
+            }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AddressCredits(usesGeoapify: Boolean, map: Boolean = false, manual: Boolean = false) {
-    Text(buildAnnotatedString {
-        if (manual) append("Android Geocoder")
-        else if (usesGeoapify) withLink(LinkAnnotation.Url("https://www.geoapify.com/")) { append("Powered by Geoapify") }
-        else {
-            withLink(LinkAnnotation.Url("https://photon.komoot.io/")) { append("Photon") }
-            if (map) {
-                append(" · ")
-                withLink(LinkAnnotation.Url("https://openfreemap.org/")) { append("OpenFreeMap") }
+private fun AddressLabels(
+    business: Boolean,
+    label: String,
+    enabled: Boolean,
+    onLabel: (String) -> Unit,
+    custom: Boolean,
+    onCustom: (Boolean) -> Unit,
+    onExpand: (Boolean) -> Unit
+) {
+    if (!business) {
+        Text("Save as", style = MaterialTheme.typography.labelLarge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            listOf("Home" to Icons.Outlined.Home, "Work" to Icons.Outlined.WorkOutline,
+                "Other" to Icons.Outlined.LocationOn).forEach { (name, icon) ->
+                val other = name == "Other"
+                FilterChip(
+                    selected = if (other) custom else !custom && label.equals(name, true),
+                    onClick = {
+                        if (other) {
+                            if (!custom) onLabel("")
+                            onExpand(true)
+                        } else onLabel(name)
+                        onCustom(other)
+                    },
+                    enabled = enabled,
+                    label = { Text(name) },
+                    leadingIcon = { Icon(icon, null, Modifier.size(Spacing.md)) }
+                )
             }
         }
-        append(" · ")
-        withLink(LinkAnnotation.Url("https://www.openstreetmap.org/copyright")) { append("© OpenStreetMap contributors · ODbL") }
-        if (map) {
-            append(" · ")
-            withLink(LinkAnnotation.Url("https://openmaptiles.org/")) { append("© OpenMapTiles") }
-        }
-    }, style = MaterialTheme.typography.bodySmall)
+    }
+    if (business || custom) {
+        OutlinedTextField(label, { if (it.length <= 60) onLabel(it) },
+            Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
+            label = { Text(if (business) "Location name (optional)" else "Label (optional)") })
+    }
 }
