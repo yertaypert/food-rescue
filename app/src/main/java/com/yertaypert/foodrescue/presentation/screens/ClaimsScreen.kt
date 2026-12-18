@@ -1,45 +1,24 @@
 package com.yertaypert.foodrescue.presentation.screens
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import android.widget.Toast
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.model.Reservation
 import com.yertaypert.foodrescue.domain.model.PickupAddress
 import com.yertaypert.foodrescue.domain.model.ReservationStatus
-import com.yertaypert.foodrescue.domain.model.pickupWindowLabel
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
@@ -63,6 +42,7 @@ fun ClaimsRoute(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ActivityScreen(
     state: ActivityUiState,
@@ -76,62 +56,72 @@ fun ActivityScreen(
     targetId: String? = null,
     showPickupCountdown: Boolean = true
 ) {
+    var history by rememberSaveable { mutableStateOf(false) }
     var detailsId by rememberSaveable { mutableStateOf<String?>(null) }
-    var confirmingCancellation by rememberSaveable { mutableStateOf(false) }
-    val listState = rememberInboxTarget(targetId, state.loading || state.loadError) { id ->
-        val upcoming = state.upcoming.indexOfFirst { it.id == id }
-        val past = state.past.indexOfFirst { it.id == id }
+    val upcomingList = rememberLazyListState()
+    val historyList = rememberLazyListState()
+    val context = LocalContext.current
+    var handled by rememberSaveable(targetId) { mutableStateOf(false) }
+    LaunchedEffect(targetId, state.loading, state.loadError) {
+        if (targetId == null || handled || state.loading || state.loadError) return@LaunchedEffect
+        val upcoming = state.upcoming.indexOfFirst { it.id == targetId }
+        val past = state.past.indexOfFirst { it.id == targetId }
         when {
-            upcoming >= 0 -> upcoming + 1
-            past >= 0 -> past + 1 + if (state.upcoming.isEmpty()) 0 else state.upcoming.size + 1
-            else -> null
+            upcoming >= 0 -> {
+                history = false
+                upcomingList.requestScrollToItem(upcoming)
+            }
+            past >= 0 -> {
+                history = true
+                historyList.requestScrollToItem(past)
+            }
+            else -> Toast.makeText(context, "This item is no longer available.", Toast.LENGTH_SHORT).show()
         }
+        handled = true
     }
+
     PickupScaffold(title, onBack) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(Spacing.md),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
-        ) {
-            when {
-                state.loading -> item { CircularProgressIndicator() }
-                state.loadError -> item { PickupError("Could not load your pickups.", onRetry) }
-                state.upcoming.isEmpty() && state.past.isEmpty() -> item {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        Text("No pickups yet", style = MaterialTheme.typography.titleLarge)
-                        Text("Reserve a free listing to see its pickup details here.")
-                        Button(onClick = onBrowse) { Text("Browse food") }
-                    }
-                }
-                else -> {
-                    if (state.upcoming.isNotEmpty()) {
-                        item { Text("Upcoming pickups", style = MaterialTheme.typography.titleLarge) }
-                        items(state.upcoming, key = { it.id }) { reservation ->
-                            PickupCard(reservation.title, reservation.giverName, reservation.status.label) {
-                                Text(pickupWindowLabel(reservation.pickupStartMillis, reservation.pickupEndMillis))
-                                if (showPickupCountdown) Text(reservation.activityCountdownLabel(state.now))
-                                val address = state.addresses[reservation.id]
-                                when {
-                                    address != null -> Text(address.address)
-                                    reservation.id in state.addressErrors ->
-                                        PickupError("Could not load the address.") { onRetryAddress(reservation) }
-                                    else -> Text("Loading pickup address…")
-                                }
-                                TextButton(onClick = {
-                                    confirmingCancellation = false
-                                    detailsId = reservation.id
-                                }) { Text("Pickup details") }
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            PrimaryTabRow(selectedTabIndex = if (history) 1 else 0) {
+                Tab(selected = !history, onClick = { history = false }, text = {
+                    Text(if (state.loading || state.loadError) "Upcoming" else "Upcoming (${state.upcoming.size})")
+                })
+                Tab(selected = history, onClick = { history = true }, text = { Text("History") })
+            }
+            val reservations = if (history) state.past else state.upcoming
+            LazyColumn(
+                state = if (history) historyList else upcomingList,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
+            ) {
+                when {
+                    state.loading -> item { CircularProgressIndicator() }
+                    state.loadError -> item { PickupError("Could not load your pickups.", onRetry) }
+                    reservations.isEmpty() -> item {
+                        Column(Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            if (history) {
+                                Text("No pickup history", style = MaterialTheme.typography.titleLarge)
+                                Text("Completed, cancelled and expired pickups will appear here.")
+                            } else {
+                                Text("No upcoming pickups", style = MaterialTheme.typography.titleLarge)
+                                Text("Reserve a free listing to see its pickup details here.")
+                                Button(onClick = onBrowse) { Text("Browse food") }
                             }
                         }
                     }
-                    if (state.past.isNotEmpty()) {
-                        item { Text("Past pickups", style = MaterialTheme.typography.titleLarge) }
-                        items(state.past, key = { it.id }) { reservation ->
-                            PickupCard(reservation.title, reservation.giverName, reservation.status.label) {
-                                Text(pickupWindowLabel(reservation.pickupStartMillis, reservation.pickupEndMillis))
-                            }
-                        }
+                    else -> items(reservations, key = { it.id }) { reservation ->
+                        ReservationCard(
+                            reservation = reservation,
+                            countdown = if (!history && showPickupCountdown)
+                                reservation.activityCountdownLabel(state.now) else null,
+                            address = state.addresses[reservation.id],
+                            addressError = reservation.id in state.addressErrors,
+                            onRetryAddress = { onRetryAddress(reservation) },
+                            onDetails = { detailsId = reservation.id }
+                        )
                     }
                 }
             }
@@ -140,71 +130,19 @@ fun ActivityScreen(
 
     val selected = state.upcoming.firstOrNull { it.id == detailsId }
     if (selected != null) {
-        val cancelling = state.cancellingId == selected.id
-        if (!confirmingCancellation) {
+        key(selected.id) {
             LaunchedEffect(selected.id) { onLoadPickupCode(selected, false) }
+            PickupDetailsSheet(
+                selected, state, showPickupCountdown,
+                onRetryAddress = { onRetryAddress(selected) },
+                onRetryCode = { onLoadPickupCode(selected, true) },
+                onCancel = { onCancel(selected) },
+                onDismiss = { detailsId = null }
+            )
         }
-        AlertDialog(
-            onDismissRequest = { if (!cancelling) detailsId = null },
-            title = { Text(if (confirmingCancellation) "Cancel pickup?" else selected.title) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    if (confirmingCancellation) {
-                        Text("Your reservation for ${selected.title} will be released.")
-                    } else {
-                        Text(selected.giverName)
-                        Text(pickupWindowLabel(selected.pickupStartMillis, selected.pickupEndMillis))
-                        state.addresses[selected.id]?.let { PickupAddressDetails(it) }
-                        when (val pickupCode = state.pickupCodes[selected.id]) {
-                            is PickupCodeState.Ready -> {
-                                Text("Pickup code")
-                                Text(pickupCode.code, style = MaterialTheme.typography.headlineMedium)
-                                Text("Show or tell this code to the giver when you collect the food.")
-                            }
-                            PickupCodeState.Error -> PickupError("Could not load your pickup code.") {
-                                onLoadPickupCode(selected, true)
-                            }
-                            PickupCodeState.Loading, null -> Text("Loading pickup code…")
-                        }
-                    }
-                    if (state.cancellationErrorId == selected.id) {
-                        Text("Could not cancel. Try again.", color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = !cancelling,
-                    onClick = {
-                        if (confirmingCancellation) onCancel(selected) else confirmingCancellation = true
-                    }
-                ) { Text(if (cancelling) "Cancelling…" else "Cancel reservation") }
-            },
-            dismissButton = {
-                TextButton(enabled = !cancelling, onClick = { detailsId = null }) {
-                    Text(if (confirmingCancellation) "Keep reservation" else "Close")
-                }
-            }
-        )
+    } else if (!state.loading && detailsId != null) {
+        LaunchedEffect(detailsId) { detailsId = null }
     }
-}
-
-@Composable
-private fun PickupAddressDetails(address: PickupAddress) {
-    Text(address.address)
-    val pin = address.pin ?: return
-    val context = LocalContext.current
-    var showCoordinates by rememberSaveable(address.address) { mutableStateOf(false) }
-    val coordinates = "${pin.latitude},${pin.longitude}"
-    TextButton(onClick = {
-        val uri = Uri.parse("geo:$coordinates?q=$coordinates")
-        try {
-            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
-        } catch (_: ActivityNotFoundException) {
-            showCoordinates = true
-        }
-    }) { Text("Open pickup pin in Maps") }
-    if (showCoordinates) Text(coordinates)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -242,7 +180,7 @@ internal fun PickupError(message: String, onRetry: () -> Unit) {
     }
 }
 
-@Preview(showBackground = true)
+@PreviewLightDark
 @Composable
 private fun ActivityPreview() {
     val now = System.currentTimeMillis()
@@ -258,5 +196,14 @@ private fun ActivityPreview() {
             ),
             onBrowse = {}, onRetry = {}, onRetryAddress = {}, onCancel = {}, onLoadPickupCode = { _, _ -> }
         )
+    }
+}
+
+
+@PreviewLightDark
+@Composable
+private fun EmptyActivityPreview() {
+    FoodRescueTheme {
+        ActivityScreen(ActivityUiState(loading = false), {}, {}, {}, {}, { _, _ -> })
     }
 }

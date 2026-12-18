@@ -11,3 +11,4 @@ val FoodBackground = Color(0xFFFFFBF8)
 
 val FoodText = Color(0xFF292929)
 val FoodTextSecondary = Color(0xFF6B6B6B)
+internal val PickupGreen = Color(0xFF217747)
