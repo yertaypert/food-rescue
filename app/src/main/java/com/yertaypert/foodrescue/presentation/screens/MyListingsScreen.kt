@@ -1,23 +1,37 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material.icons.outlined.CameraAlt
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -35,25 +49,31 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingStatus
+import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
 import com.yertaypert.foodrescue.presentation.components.CategorySelector
 import com.yertaypert.foodrescue.presentation.components.PickupWindowEditor
 import com.yertaypert.foodrescue.presentation.components.PickupWindowSelection
-import com.yertaypert.foodrescue.presentation.components.SavedAddressRow
+import com.yertaypert.foodrescue.presentation.components.RemoveAddressDialog
 import com.yertaypert.foodrescue.presentation.components.defaultPickupWindow
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
@@ -96,30 +116,24 @@ fun NewListingRoute(userId: String, onBack: () -> Unit, viewModel: MyListingsVie
     }
     var showSources by rememberSaveable { mutableStateOf(false) }
     if (showSources) {
-        AlertDialog(
-            onDismissRequest = { showSources = false },
-            title = { Text("Food photo") },
-            text = {
-                Column {
-                    TextButton(onClick = {
-                        showSources = false
-                        try {
-                            camera.launch(photos.cameraUri())
-                        } catch (_: Exception) {
-                            photos.unavailable()
-                        }
-                    }) { Text("Take photo") }
-                    TextButton(onClick = {
-                        showSources = false
-                        try {
-                            gallery.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
-                        } catch (_: Exception) {
-                            photos.unavailable()
-                        }
-                    }) { Text("Choose from gallery") }
+        PhotoSourceSheet(
+            onTakePhoto = {
+                showSources = false
+                try {
+                    camera.launch(photos.cameraUri())
+                } catch (_: Exception) {
+                    photos.unavailable()
                 }
             },
-            confirmButton = { TextButton(onClick = { showSources = false }) { Text("Cancel") } }
+            onChooseGallery = {
+                showSources = false
+                try {
+                    gallery.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+                } catch (_: Exception) {
+                    photos.unavailable()
+                }
+            },
+            onDismiss = { showSources = false }
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -149,6 +163,99 @@ fun NewListingRoute(userId: String, onBack: () -> Unit, viewModel: MyListingsVie
         })
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PhotoSourceSheet(
+    onTakePhoto: () -> Unit,
+    onChooseGallery: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        PhotoSourceSheetContent(onTakePhoto, onChooseGallery, onDismiss)
+    }
+}
+
+@Composable
+internal fun PhotoSourceSheetContent(
+    onTakePhoto: () -> Unit,
+    onChooseGallery: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.md)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(
+                "Food photo",
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Choose where to get the photo.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant
+            )
+        }
+        PhotoSourceOption(
+            title = "Take photo",
+            subtitle = "Use your camera to capture the food.",
+            icon = Icons.Outlined.CameraAlt,
+            onClick = onTakePhoto
+        )
+        PhotoSourceOption(
+            title = "Choose from gallery",
+            subtitle = "Pick an existing photo from your device.",
+            icon = Icons.Outlined.PhotoLibrary,
+            onClick = onChooseGallery
+        )
+        TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+    }
+}
+
+@Composable
+private fun PhotoSourceOption(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    OutlinedCard(onClick = onClick, shape = MaterialTheme.shapes.large) {
+        Row(
+            Modifier.fillMaxWidth().padding(Spacing.md),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(Spacing.lg + Spacing.md)
+                    .background(colors.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = colors.onPrimaryContainer)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(title, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant)
+            }
+            Icon(
+                Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                contentDescription = null,
+                tint = colors.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BusinessAddressBook(
     userId: String,
@@ -175,36 +282,232 @@ internal fun BusinessAddressBook(
             onDismiss = { editing = null; viewModel.clearAddressResult() },
             saving = state.addressBusy, saveError = state.addressError)
     } else {
-        AlertDialog(onDismissRequest = onDismiss, title = { Text("Pickup addresses") },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    when (state.addressBookStatus) {
-                        PickupAddressBookStatus.Loading -> CircularProgressIndicator()
-                        PickupAddressBookStatus.Unavailable -> PickupError("Could not connect to pickup addresses. Check your connection.") {
-                            viewModel.observeAddressBook(userId, retry = true)
-                        }
-                        PickupAddressBookStatus.AccessDenied -> PickupError("This account cannot access pickup addresses. If you’re an approved business, contact the project administrator.") {
-                            viewModel.observeAddressBook(userId, retry = true)
-                        }
-                        PickupAddressBookStatus.Ready -> if (state.addresses.isEmpty()) {
-                            Text("Add a location to reuse it on new listings.")
-                        }
-                    }
-                    state.addressError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    state.addresses.forEach { address ->
-                        key(address.id) {
-                            SavedAddressRow(address, onEdit = { viewModel.clearAddressResult(); editing = address.id },
-                                onRemove = { viewModel.removePickupLocation(address.id) },
-                                onSelect = onSelect?.let { { it(address.id) } },
-                                selected = selectedId == address.id, enabled = !state.addressBusy)
-                        }
-                    }
-                    if (state.addressBookStatus == PickupAddressBookStatus.Ready) {
-                        TextButton(onClick = { viewModel.clearAddressResult(); editing = "" },
-                            enabled = !state.addressBusy) { Text("Add pickup address") }
-                    }
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            BusinessAddressBookContent(
+                state = state,
+                onRetry = { viewModel.observeAddressBook(userId, retry = true) },
+                onAdd = { viewModel.clearAddressResult(); editing = "" },
+                onEdit = { id -> viewModel.clearAddressResult(); editing = id },
+                onRemove = viewModel::removePickupLocation,
+                onDismiss = onDismiss,
+                selectedId = selectedId,
+                onSelect = onSelect
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ColumnScope.BusinessAddressBookContent(
+    state: MyListingsUiState,
+    onRetry: () -> Unit,
+    onAdd: () -> Unit,
+    onEdit: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onDismiss: () -> Unit,
+    selectedId: String? = null,
+    onSelect: ((String) -> Unit)? = null
+) {
+    val colors = MaterialTheme.colorScheme
+    val selecting = onSelect != null
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(
+                "Pickup addresses",
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Reuse these storefronts when posting a new listing.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant
+            )
+        }
+        TextButton(onClick = onDismiss) { Text("Done") }
+    }
+    Column(
+        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        when (state.addressBookStatus) {
+            PickupAddressBookStatus.Loading -> Column(
+                Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                CircularProgressIndicator()
+                Text("Loading pickup addresses…", style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant)
+            }
+            PickupAddressBookStatus.Unavailable -> PickupError(
+                "Could not connect to pickup addresses. Check your connection.", onRetry)
+            PickupAddressBookStatus.AccessDenied -> PickupError(
+                "This account cannot access pickup addresses. If you’re an approved business, contact the project administrator.",
+                onRetry)
+            PickupAddressBookStatus.Ready -> if (state.addresses.isEmpty()) EmptyAddressBook()
+        }
+        state.addressError?.let { message ->
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = colors.errorContainer,
+                contentColor = colors.onErrorContainer
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(Spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Outlined.ErrorOutline, contentDescription = null)
+                    Text(message, style = MaterialTheme.typography.bodyMedium)
                 }
-            }, confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } })
+            }
+        }
+        if (state.addressBookStatus == PickupAddressBookStatus.Ready) {
+            state.addresses.forEach { address ->
+                key(address.id) {
+                    BusinessAddressRow(
+                        address = address,
+                        selected = selecting && selectedId == address.id,
+                        enabled = !state.addressBusy,
+                        onSelect = onSelect?.let { select -> { select(address.id) } },
+                        onEdit = { onEdit(address.id) },
+                        onRemove = { onRemove(address.id) }
+                    )
+                }
+            }
+            Spacer(Modifier.height(Spacing.xs))
+        }
+    }
+    if (state.addressBookStatus == PickupAddressBookStatus.Ready) {
+        HorizontalDivider()
+        Button(
+            onClick = onAdd,
+            enabled = !state.addressBusy,
+            modifier = Modifier.fillMaxWidth().padding(Spacing.md),
+            shape = MaterialTheme.shapes.large,
+            contentPadding = PaddingValues(Spacing.md)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null)
+            Spacer(Modifier.width(Spacing.sm))
+            Text("Add pickup address", style = MaterialTheme.typography.titleMedium)
+        }
+    }
+}
+
+@Composable
+private fun EmptyAddressBook() {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        Box(
+            Modifier.background(colors.surfaceContainerHigh, CircleShape).padding(Spacing.md),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Outlined.Storefront, contentDescription = null,
+                modifier = Modifier.size(Spacing.lg), tint = colors.onSurfaceVariant
+            )
+        }
+        Text("No pickup addresses yet", style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold)
+        Text(
+            "Add a storefront to reuse it on new listings.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+@Composable
+private fun BusinessAddressRow(
+    address: SavedAddress,
+    selected: Boolean,
+    enabled: Boolean,
+    onSelect: (() -> Unit)?,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit
+) {
+    var menu by remember { mutableStateOf(false) }
+    var confirmRemoval by rememberSaveable { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    OutlinedCard(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = if (selected) colors.surfaceContainerHighest else colors.surface
+        )
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .then(
+                    if (onSelect != null) Modifier.selectable(
+                        selected = selected, enabled = enabled, onClick = onSelect
+                    ) else Modifier
+                )
+                .padding(start = Spacing.md, top = Spacing.md, bottom = Spacing.md, end = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(Spacing.lg + Spacing.md)
+                    .background(if (selected) colors.primary else colors.surfaceContainerHigh, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (selected) Icons.Outlined.Check else Icons.Outlined.Storefront,
+                    contentDescription = null,
+                    tint = if (selected) colors.onPrimary else colors.onSurface
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(address.title, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (address.label.isNotBlank()) {
+                    Text(address.location.displayName, style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                if (selected) Text("Selected", style = MaterialTheme.typography.labelMedium,
+                    color = colors.primary)
+            }
+            Box {
+                IconButton(onClick = { menu = true }, enabled = enabled) {
+                    Icon(Icons.Outlined.MoreVert, contentDescription = "Manage ${address.title}")
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Edit") },
+                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                        onClick = { menu = false; onEdit() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Remove") },
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                        onClick = { menu = false; confirmRemoval = true }
+                    )
+                }
+            }
+        }
+    }
+    if (confirmRemoval) {
+        RemoveAddressDialog(
+            address = address,
+            onDismiss = { confirmRemoval = false },
+            onRemove = onRemove,
+            enabled = enabled
+        )
     }
 }
 
@@ -449,6 +752,131 @@ private fun FormSection(title: String, content: @Composable ColumnScope.() -> Un
 }
 
 @Composable
+internal fun PhotoField(
+    photo: PhotoDraft,
+    enabled: Boolean,
+    onChoosePhoto: () -> Unit,
+    onRemovePhoto: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text("Food photo (optional)", style = MaterialTheme.typography.titleSmall)
+            Text("Anyone can see this photo. Show only the food.",
+                style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        if (photo.preview != null) {
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    .clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHigh),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    photo.preview.asImageBitmap(), "Food photo preview",
+                    Modifier.matchParentSize(), contentScale = ContentScale.Crop
+                )
+                if (photo.processing) {
+                    Box(
+                        Modifier.matchParentSize().background(colors.scrim.copy(alpha = 0.35f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = colors.onPrimary)
+                    }
+                } else if (enabled) {
+                    Surface(
+                        onClick = onRemovePhoto,
+                        shape = CircleShape,
+                        shadowElevation = Spacing.xs,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.sm)
+                    ) {
+                        Icon(
+                            Icons.Outlined.DeleteOutline, "Remove photo",
+                            Modifier.padding(Spacing.sm + Spacing.xs), tint = colors.onSurface
+                        )
+                    }
+                }
+            }
+            if (photo.processing) {
+                Text("Preparing photo…", style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurfaceVariant)
+            } else {
+                OutlinedButton(
+                    onClick = onChoosePhoto,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Outlined.AddAPhoto, contentDescription = null)
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text("Replace photo")
+                }
+            }
+        } else {
+            OutlinedCard(
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainerLow),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = Spacing.lg * 6).padding(Spacing.md),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    if (photo.processing) {
+                        CircularProgressIndicator()
+                        Spacer(Modifier.height(Spacing.sm))
+                        Text("Preparing photo…", style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant)
+                    } else {
+                        Box(
+                            Modifier.size(Spacing.lg + Spacing.md)
+                                .background(colors.surfaceContainerHigh, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Outlined.CameraAlt, contentDescription = null,
+                                tint = colors.onSurfaceVariant)
+                        }
+                        Spacer(Modifier.height(Spacing.sm))
+                        Text(
+                            "Add a photo of the food",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = colors.onSurfaceVariant,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+            if (!photo.processing) {
+                OutlinedButton(
+                    onClick = onChoosePhoto,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Outlined.CameraAlt, contentDescription = null)
+                    Spacer(Modifier.width(Spacing.sm))
+                    Text("Add photo")
+                }
+            }
+        }
+        photo.error?.let { message ->
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = colors.errorContainer,
+                contentColor = colors.onErrorContainer
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(Spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Outlined.ErrorOutline, contentDescription = null)
+                    Text(message, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 internal fun ListingForm(
     state: MyListingsUiState,
     address: SavedAddress?,
@@ -476,29 +904,7 @@ internal fun ListingForm(
     ) {
         item {
             FormSection("Food details") {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text("Food photo (optional)", style = MaterialTheme.typography.titleSmall)
-                    Text("Anyone can see this photo. Show only the food.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    photo.preview?.let {
-                        Image(it.asImageBitmap(), "Food photo preview",
-                            Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.medium),
-                            contentScale = ContentScale.Crop)
-                    }
-                    if (photo.processing) {
-                        Text("Preparing photo…")
-                    } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            OutlinedButton(onClick = onChoosePhoto, enabled = enabled) {
-                                Text(if (photo.preview == null) "Add photo" else "Replace photo")
-                            }
-                            if (photo.preview != null) {
-                                TextButton(onClick = onRemovePhoto, enabled = enabled) { Text("Remove") }
-                            }
-                        }
-                    }
-                    photo.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
+                PhotoField(photo, enabled, onChoosePhoto, onRemovePhoto)
                 OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), enabled = enabled,
                     label = { Text("Food name") }, singleLine = true)
                 OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), enabled = enabled,
@@ -603,4 +1009,129 @@ private fun EmptyListingsPreview() {
 @Composable
 private fun ConfirmPickupPreview() {
     FoodRescueTheme { ConfirmPickupDialog(false, null, {}, {}) }
+}
+
+@Composable
+private fun previewAddressBook(state: MyListingsUiState, selectedId: String? = null) {
+    FoodRescueTheme {
+        Surface(Modifier.height(520.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxSize()) {
+                BusinessAddressBookContent(
+                    state = state,
+                    onRetry = {},
+                    onAdd = {},
+                    onEdit = {},
+                    onRemove = {},
+                    onDismiss = {},
+                    selectedId = selectedId,
+                    onSelect = if (selectedId != null) ({}) else null
+                )
+            }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun PickupAddressesPreview() {
+    val addresses = listOf(
+        SavedAddress("1", LocationData(43.24, 76.89, "82 Abay Avenue, Almaty"), "Golden Crumb Bakery"),
+        SavedAddress("2", LocationData(43.25, 76.93, "15 Dostyk Avenue, Almaty"), "")
+    )
+    previewAddressBook(MyListingsUiState(approved = true, addresses = addresses,
+        addressBookStatus = PickupAddressBookStatus.Ready))
+}
+
+@PreviewLightDark
+@Composable
+private fun SelectedPickupAddressPreview() {
+    val addresses = listOf(
+        SavedAddress("1", LocationData(43.24, 76.89, "82 Abay Avenue, Almaty"), "Golden Crumb Bakery")
+    )
+    previewAddressBook(MyListingsUiState(approved = true, addresses = addresses,
+        addressBookStatus = PickupAddressBookStatus.Ready), selectedId = "1")
+}
+
+@PreviewLightDark
+@Composable
+private fun EmptyPickupAddressesPreview() {
+    previewAddressBook(MyListingsUiState(approved = true,
+        addressBookStatus = PickupAddressBookStatus.Ready))
+}
+
+@PreviewLightDark
+@Composable
+private fun LoadingPickupAddressesPreview() {
+    previewAddressBook(MyListingsUiState(approved = true))
+}
+
+@PreviewLightDark
+@Composable
+private fun PickupAddressesErrorPreview() {
+    previewAddressBook(MyListingsUiState(approved = true,
+        addressBookStatus = PickupAddressBookStatus.Unavailable))
+}
+
+@PreviewLightDark
+@Composable
+private fun PhotoSourceSheetPreview() {
+    FoodRescueTheme {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            PhotoSourceSheetContent({}, {}, {})
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun EmptyPhotoFieldPreview() {
+    FoodRescueTheme {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(Spacing.md)) {
+                PhotoField(PhotoDraft(), true, {}, {})
+            }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun SelectedPhotoFieldPreview() {
+    val preview = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888).apply {
+        eraseColor(0xFFF4A261.toInt())
+    }
+    FoodRescueTheme {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(Spacing.md)) {
+                PhotoField(PhotoDraft(preview = preview), true, {}, {})
+            }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun ProcessingPhotoFieldPreview() {
+    FoodRescueTheme {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(Spacing.md)) {
+                PhotoField(PhotoDraft(processing = true), true, {}, {})
+            }
+        }
+    }
+}
+
+@PreviewLightDark
+@Composable
+private fun PhotoFieldErrorPreview() {
+    FoodRescueTheme {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(Spacing.md)) {
+                PhotoField(
+                    PhotoDraft(error = "Could not read this photo. Try a different image."),
+                    true, {}, {}
+                )
+            }
+        }
+    }
 }

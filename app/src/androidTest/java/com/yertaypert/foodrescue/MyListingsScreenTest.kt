@@ -1,14 +1,20 @@
 package com.yertaypert.foodrescue
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.*
 import com.yertaypert.foodrescue.presentation.screens.*
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
@@ -131,5 +137,124 @@ class MyListingsScreenTest {
             compose.onNodeWithText(label).assertIsDisplayed()
         }
         compose.onNodeWithText("Publish free listing").assertIsNotEnabled()
+    }
+
+    @Test fun addressBookStatesSelectionAndActions() {
+        val addresses = listOf(
+            SavedAddress("a1", LocationData(43.24, 76.89, "82 Abay Avenue, Almaty"), "Golden Crumb"),
+            SavedAddress("a2", LocationData(43.25, 76.93, "15 Dostyk Avenue, Almaty"), "")
+        )
+        val addressState = mutableStateOf(MyListingsUiState(approved = true, addresses = addresses,
+            addressBookStatus = PickupAddressBookStatus.Ready))
+        var selected: String? = null
+        var added = 0
+        var edited: String? = null
+        var removed: String? = null
+        var retries = 0
+        compose.setContent {
+            FoodRescueTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize()) {
+                        BusinessAddressBookContent(
+                            state = addressState.value,
+                            onRetry = { retries++ },
+                            onAdd = { added++ },
+                            onEdit = { edited = it },
+                            onRemove = { removed = it },
+                            onDismiss = {},
+                            selectedId = "a1",
+                            onSelect = { selected = it }
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Pickup addresses").assertIsDisplayed()
+        compose.onNodeWithText("Golden Crumb").assertIsDisplayed()
+        compose.onNodeWithText("82 Abay Avenue, Almaty").assertIsDisplayed()
+        compose.onNodeWithText("Selected").assertIsDisplayed()
+        compose.onNodeWithText("15 Dostyk Avenue, Almaty").performClick()
+        compose.runOnIdle { assertEquals("a2", selected) }
+        compose.onNodeWithContentDescription("Manage Golden Crumb").performClick()
+        compose.onNodeWithText("Edit").performClick()
+        compose.runOnIdle { assertEquals("a1", edited) }
+        compose.onNodeWithContentDescription("Manage Golden Crumb").performClick()
+        compose.onNodeWithText("Remove").performClick()
+        compose.onNodeWithText("Remove this saved address?").assertIsDisplayed()
+        compose.onNode(hasText("Remove") and hasAnyAncestor(isDialog())).performClick()
+        compose.runOnIdle { assertEquals("a1", removed) }
+        compose.onNodeWithText("Add pickup address").performClick()
+        compose.runOnIdle { assertEquals(1, added) }
+        compose.runOnIdle {
+            addressState.value = addressState.value.copy(addressBookStatus = PickupAddressBookStatus.Loading)
+        }
+        compose.onNodeWithText("Loading pickup addresses…").assertIsDisplayed()
+        compose.runOnIdle {
+            addressState.value = addressState.value.copy(addressBookStatus = PickupAddressBookStatus.Unavailable)
+        }
+        compose.onNodeWithText("Could not connect to pickup addresses. Check your connection.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+        compose.runOnIdle {
+            addressState.value = addressState.value.copy(addresses = emptyList(),
+                addressBookStatus = PickupAddressBookStatus.Ready)
+        }
+        compose.onNodeWithText("No pickup addresses yet").assertIsDisplayed()
+        compose.onNodeWithText("Add pickup address").assertIsDisplayed()
+    }
+
+    @Test fun photoSourceSheetOffersBothSources() {
+        var camera = 0
+        var gallery = 0
+        var cancelled = 0
+        compose.setContent {
+            FoodRescueTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    PhotoSourceSheetContent({ camera++ }, { gallery++ }, { cancelled++ })
+                }
+            }
+        }
+        compose.onNodeWithText("Food photo").assertIsDisplayed()
+        compose.onNodeWithText("Take photo").performClick()
+        compose.onNodeWithText("Choose from gallery").performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.runOnIdle {
+            assertEquals(1, camera)
+            assertEquals(1, gallery)
+            assertEquals(1, cancelled)
+        }
+    }
+
+    @Test fun photoFieldStatesAndActions() {
+        val draft = mutableStateOf(PhotoDraft())
+        var choose = 0
+        var remove = 0
+        compose.setContent {
+            FoodRescueTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Column(Modifier.fillMaxSize()) {
+                        PhotoField(draft.value, true, { choose++ }, { remove++ })
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Food photo (optional)").assertIsDisplayed()
+        compose.onNodeWithText("Add photo").performClick()
+        compose.runOnIdle { assertEquals(1, choose) }
+        compose.runOnIdle { draft.value = PhotoDraft(processing = true) }
+        compose.onNodeWithText("Preparing photo…").assertIsDisplayed()
+        compose.onNodeWithText("Add photo").assertDoesNotExist()
+        compose.runOnIdle {
+            draft.value = PhotoDraft(preview = Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888))
+        }
+        compose.onNodeWithContentDescription("Food photo preview").assertIsDisplayed()
+        compose.onNodeWithText("Replace photo").performClick()
+        compose.onNodeWithContentDescription("Remove photo").performClick()
+        compose.runOnIdle {
+            assertEquals(2, choose)
+            assertEquals(1, remove)
+            draft.value = PhotoDraft(error = "Could not read this photo. Try a different image.")
+        }
+        compose.onNodeWithText("Could not read this photo. Try a different image.").assertIsDisplayed()
     }
 }
