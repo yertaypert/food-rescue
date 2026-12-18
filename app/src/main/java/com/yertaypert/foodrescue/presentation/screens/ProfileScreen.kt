@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,10 +17,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
+import com.yertaypert.foodrescue.domain.location.FeedLocationPreference
 import com.yertaypert.foodrescue.domain.model.AccountType
 import com.yertaypert.foodrescue.domain.model.UserProfile
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
@@ -63,6 +69,7 @@ fun ProfileRoute(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MyAddresses(feed: FeedViewModel, onDismiss: () -> Unit) {
     val location by feed.location.collectAsStateWithLifecycle()
@@ -76,21 +83,123 @@ private fun MyAddresses(feed: FeedViewModel, onDismiss: () -> Unit) {
                 editing = null
             }, onDismiss = { editing = null })
     } else {
-        AlertDialog(onDismissRequest = onDismiss, title = { Text("My addresses") }, text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Saved on this device and shared by everyone who uses it.",
-                    style = MaterialTheme.typography.bodySmall)
-                saved.addresses.forEach { address ->
-                    key(address.id) {
-                        SavedAddressRow(address, onEdit = { editing = address.id },
-                            onRemove = { feed.removeSavedAddress(address.id) },
-                            onSelect = { feed.selectSavedAddress(address.id); onDismiss() },
-                            selected = saved.selectedId == address.id && location.activeMode == FeedLocationMode.SavedAddress)
-                    }
-                }
-                TextButton(onClick = { editing = "" }) { Text("Add address") }
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            MyAddressesContent(
+                preference = saved,
+                activeMode = location.activeMode,
+                onSelect = { addressId ->
+                    feed.selectSavedAddress(addressId)
+                    onDismiss()
+                },
+                onAdd = { editing = "" },
+                onEdit = { editing = it },
+                onRemove = feed::removeSavedAddress,
+                onDismiss = onDismiss
+            )
+        }
+    }
+}
+
+@Composable
+internal fun ColumnScope.MyAddressesContent(
+    preference: FeedLocationPreference,
+    activeMode: FeedLocationMode,
+    onSelect: (String) -> Unit,
+    onAdd: () -> Unit,
+    onEdit: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(
+                "My addresses",
+                Modifier.semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Saved on this device and shared by everyone who uses it.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant
+            )
+        }
+        FilledTonalIconButton(
+            onClick = onDismiss,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = colors.surfaceContainerHigh,
+                contentColor = colors.onSurface
+            )
+        ) {
+            Icon(Icons.Outlined.Close, contentDescription = "Close saved addresses")
+        }
+    }
+    Column(
+        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
+            .padding(horizontal = Spacing.md),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        if (preference.addresses.isEmpty()) EmptyAddresses()
+        else preference.addresses.forEach { address ->
+            key(address.id) {
+                SavedAddressRow(
+                    address = address,
+                    selected = activeMode == FeedLocationMode.SavedAddress &&
+                        preference.selectedId == address.id,
+                    onSelect = { onSelect(address.id) },
+                    onEdit = { onEdit(address.id) },
+                    onRemove = { onRemove(address.id) }
+                )
             }
-        }, confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } })
+        }
+    }
+    HorizontalDivider()
+    Button(
+        onClick = onAdd,
+        modifier = Modifier.fillMaxWidth().padding(Spacing.md),
+        shape = MaterialTheme.shapes.large,
+        contentPadding = PaddingValues(Spacing.md)
+    ) {
+        Icon(Icons.Outlined.Add, contentDescription = null)
+        Spacer(Modifier.width(Spacing.sm))
+        Text("Add address", style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun EmptyAddresses() {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().padding(vertical = Spacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        Box(
+            Modifier.background(colors.surfaceContainerHigh, CircleShape).padding(Spacing.md),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Outlined.LocationOn, contentDescription = null,
+                modifier = Modifier.size(Spacing.lg), tint = colors.onSurfaceVariant
+            )
+        }
+        Text("No saved addresses yet", style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold)
+        Text(
+            "Save a home, work or favorite pickup spot to find nearby food faster.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = colors.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -161,15 +270,55 @@ fun ProfileScreen(
                     if (state.business) "Pickup addresses" else "My addresses", onClick = onAddresses)
             }
             AccountGroup { AccountRow(Icons.Outlined.Settings, "Settings", onClick = onSettings) }
-            TextButton(onClick = { confirm = true }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                Text("Log out", color = colors.error)
+            Surface(
+                onClick = { confirm = true },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                color = colors.errorContainer,
+                contentColor = colors.onErrorContainer
+            ) {
+                Row(Modifier.padding(Spacing.md),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
+                    Text("Log out", Modifier.weight(1f).padding(start = Spacing.xs), style = MaterialTheme.typography.bodyLarge)
+                }
             }
         }
     }
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Log out?") },
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        icon = {
+            Box(Modifier.size(Spacing.lg * 2).background(colors.errorContainer, CircleShape),
+                contentAlignment = Alignment.Center) {
+                Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null,
+                    tint = colors.onErrorContainer)
+            }
+        },
+        title = { Text("Log out?") },
         text = { Text("You’ll be signed out of ${state.email} on this device.") },
-        confirmButton = { TextButton(onClick = { confirm = false; onSignOut() }) { Text("Log out") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+        confirmButton = {
+            Column(Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                FilledTonalButton(
+                    onClick = { confirm = false; onSignOut() },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    contentPadding = PaddingValues(Spacing.md),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = colors.errorContainer,
+                        contentColor = colors.onErrorContainer
+                    )
+                ) { Text("Log out", style = MaterialTheme.typography.titleMedium) }
+                OutlinedButton(
+                    onClick = { confirm = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    contentPadding = PaddingValues(Spacing.md)
+                ) { Text("Cancel", style = MaterialTheme.typography.titleMedium) }
+            }
+        }
+    )
 }
 
 @Composable

@@ -52,6 +52,32 @@ class ProfileScreenTest {
         assertEquals(listOf("addresses", "pickups", "logout"), taps.takeLast(3))
     }
 
+    @Test fun logoutDialogShowsAccountAndCancelKeepsSession() {
+        var signedOut = 0
+        compose.setContent {
+            FoodRescueTheme(darkTheme = true) {
+                ProfileScreen(profile, {}, {}, {}, {}, {}, {}, {}, { signedOut++ })
+            }
+        }
+        compose.onNodeWithText("Log out").performScrollTo().performClick()
+        compose.onNodeWithText("Log out?").assertIsDisplayed()
+        compose.onNodeWithText("You’ll be signed out of ${user.email} on this device.").assertIsDisplayed()
+        val logOutBounds = compose.onNode(hasText("Log out") and hasAnyAncestor(isDialog()))
+            .getUnclippedBoundsInRoot()
+        val cancelBounds = compose.onNodeWithText("Cancel").getUnclippedBoundsInRoot()
+        val dialogBounds = compose.onNode(isDialog()).getUnclippedBoundsInRoot()
+        val rootWidth = dialogBounds.right - dialogBounds.left
+        assertTrue("Cancel sits below Log out", cancelBounds.top > logOutBounds.bottom)
+        assertTrue("Log out is full width", logOutBounds.right - logOutBounds.left > rootWidth * 0.5f)
+        assertTrue("Cancel is full width", cancelBounds.right - cancelBounds.left > rootWidth * 0.5f)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Log out?").assertDoesNotExist()
+        assertEquals(0, signedOut)
+        compose.onNodeWithText("Log out").performScrollTo().performClick()
+        compose.onNode(hasText("Log out") and hasAnyAncestor(isDialog())).performClick()
+        assertEquals(1, signedOut)
+    }
+
     @Test fun regularEditValidatesName() {
         val form = mutableStateOf(EditProfileUiState(profile))
         compose.setContent {
@@ -101,6 +127,48 @@ class ProfileScreenTest {
         compose.onNodeWithText("Reset password").performClick()
         compose.onNodeWithText("Send link").performClick()
         assertEquals(1, sent)
+    }
+
+    @Test fun appearanceDialogShowsSelectedModeAndCancelKeepsCurrentTheme() {
+        val state = mutableStateOf(SettingsUiState(user.email, Appearance.System))
+        val applied = mutableListOf<Appearance>()
+        compose.setContent {
+            FoodRescueTheme {
+                SettingsScreen(state.value, true, {},
+                    { applied += it; state.value = state.value.copy(appearance = it) }, {}, {})
+            }
+        }
+        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithText("System default").assertIsSelected()
+        compose.onNodeWithText("Light").assertIsNotSelected()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        assertTrue(applied.isEmpty())
+        compose.onNodeWithText("Appearance").performClick()
+        compose.onNodeWithText("Dark").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        assertEquals(listOf(Appearance.Dark), applied)
+    }
+
+    @Test fun resetDialogStacksWideButtonsAndCancelSendsNothing() {
+        var sent = 0
+        compose.setContent {
+            FoodRescueTheme(darkTheme = true) {
+                SettingsScreen(SettingsUiState(user.email, Appearance.System), true, {}, {}, {}, { sent++ })
+            }
+        }
+        compose.onNodeWithText("Reset password").performClick()
+        compose.onNodeWithText("Send a password reset link to ${user.email}?").assertIsDisplayed()
+        val send = compose.onNodeWithText("Send link").getUnclippedBoundsInRoot()
+        val cancel = compose.onNodeWithText("Cancel").getUnclippedBoundsInRoot()
+        val dialog = compose.onNode(isDialog()).getUnclippedBoundsInRoot()
+        val width = dialog.right - dialog.left
+        assertTrue("Cancel sits below Send link", cancel.top > send.bottom)
+        assertTrue("Send link is full width", send.right - send.left > width * 0.5f)
+        assertTrue("Cancel is full width", cancel.right - cancel.left > width * 0.5f)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNode(isDialog()).assertDoesNotExist()
+        assertEquals(0, sent)
     }
 
     @Test fun appearanceSurvivesRepositoryRecreation() {

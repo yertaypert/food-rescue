@@ -1,42 +1,101 @@
 package com.yertaypert.foodrescue.presentation.components
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import com.yertaypert.foodrescue.domain.location.SavedAddress
+import com.yertaypert.foodrescue.presentation.theme.Spacing
 
 @Composable
 internal fun SavedAddressRow(
     address: SavedAddress,
+    selected: Boolean,
+    onSelect: () -> Unit,
     onEdit: () -> Unit,
     onRemove: () -> Unit,
-    onSelect: (() -> Unit)? = null,
-    selected: Boolean = false,
     enabled: Boolean = true
 ) {
+    var menu by remember { mutableStateOf(false) }
     var confirmRemoval by rememberSaveable { mutableStateOf(false) }
-    Column {
-        if (onSelect != null) {
-            TextButton(onClick = onSelect, enabled = enabled) {
-                Text(if (selected) "${address.title} · Selected" else address.title)
+    val colors = MaterialTheme.colorScheme
+    OutlinedCard(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.outlinedCardColors(
+            containerColor = if (selected) colors.surfaceContainerHighest else colors.surface
+        )
+    ) {
+        Row(
+            Modifier.fillMaxWidth()
+                .selectable(selected = selected, enabled = enabled, onClick = onSelect)
+                .padding(start = Spacing.md, top = Spacing.md, bottom = Spacing.md, end = Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                Modifier.size(Spacing.lg + Spacing.md)
+                    .background(if (selected) colors.primary else colors.surfaceContainerHigh, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (selected) Icons.Outlined.Check else when (address.label.trim().lowercase()) {
+                        "home" -> Icons.Outlined.Home
+                        "work" -> Icons.Outlined.WorkOutline
+                        else -> Icons.Outlined.LocationOn
+                    },
+                    contentDescription = null,
+                    tint = if (selected) colors.onPrimary else colors.onSurface
+                )
             }
-        } else Text(address.title, style = MaterialTheme.typography.titleSmall)
-        if (address.label.isNotBlank()) Text(address.location.displayName)
-        Row {
-            TextButton(onClick = onEdit, enabled = enabled) { Text("Edit") }
-            TextButton(onClick = { confirmRemoval = true }, enabled = enabled) { Text("Remove") }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(address.title, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (address.label.isNotBlank()) {
+                    Text(address.location.displayName, style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                if (selected) Text("Selected", style = MaterialTheme.typography.labelMedium,
+                    color = colors.primary)
+            }
+            Box {
+                IconButton(onClick = { menu = true }, enabled = enabled) {
+                    Icon(Icons.Outlined.MoreVert, contentDescription = "Manage ${address.title}")
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Edit") },
+                        leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                        onClick = { menu = false; onEdit() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Remove") },
+                        leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
+                        onClick = { menu = false; confirmRemoval = true }
+                    )
+                }
+            }
         }
     }
     if (confirmRemoval) {
-        RemoveAddressDialog(address, onDismiss = { confirmRemoval = false }, onRemove = onRemove, enabled = enabled)
+        RemoveAddressDialog(
+            address = address,
+            onDismiss = { confirmRemoval = false },
+            onRemove = onRemove,
+            enabled = enabled
+        )
     }
 }
 

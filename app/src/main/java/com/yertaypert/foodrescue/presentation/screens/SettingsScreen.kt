@@ -1,12 +1,18 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material3.*
@@ -14,7 +20,10 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.repository.Appearance
@@ -62,26 +71,92 @@ fun SettingsScreen(
             }
         }
     }
-    if (chooseTheme) AlertDialog(onDismissRequest = { chooseTheme = false },
+    if (chooseTheme) AlertDialog(
+        onDismissRequest = { chooseTheme = false },
         title = { Text("Appearance") },
         text = {
-            Column(Modifier.selectableGroup()) {
+            val colors = MaterialTheme.colorScheme
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Appearance.entries.forEach { mode ->
                     val selected = state.appearance == mode
-                    Row(Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton,
-                        onClick = { onAppearance(mode); chooseTheme = false }).padding(vertical = Spacing.md),
+                    val icon = when (mode) {
+                        Appearance.System -> Icons.Outlined.BrightnessAuto
+                        Appearance.Light -> Icons.Outlined.LightMode
+                        Appearance.Dark -> Icons.Outlined.DarkMode
+                    }
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .clip(MaterialTheme.shapes.large)
+                            .background(if (selected) colors.surfaceContainerHighest else Color.Transparent)
+                            .selectable(selected, role = Role.RadioButton,
+                                onClick = { onAppearance(mode); chooseTheme = false })
+                            .padding(Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        RadioButton(selected, onClick = null)
-                        Text(if (mode == Appearance.System) "System default" else mode.name)
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        Box(
+                            Modifier.size(Spacing.lg + Spacing.md)
+                                .background(if (selected) colors.primary else colors.surfaceContainerHigh, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(icon, contentDescription = null,
+                                tint = if (selected) colors.onPrimary else colors.onSurface)
+                        }
+                        Text(
+                            if (mode == Appearance.System) "System default" else mode.name,
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        )
+                        if (selected) Icon(Icons.Outlined.Check, contentDescription = null,
+                            tint = colors.primary)
                     }
                 }
             }
-        }, confirmButton = { TextButton(onClick = { chooseTheme = false }) { Text("Cancel") } })
-    if (confirm) AlertDialog(onDismissRequest = { confirm = false }, title = { Text("Reset password?") },
+        },
+        confirmButton = {
+            OutlinedButton(
+                onClick = { chooseTheme = false },
+                modifier = Modifier.fillMaxWidth(),
+                shape = MaterialTheme.shapes.large,
+                contentPadding = PaddingValues(Spacing.md)
+            ) { Text("Cancel", style = MaterialTheme.typography.titleMedium) }
+        }
+    )
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        icon = {
+            Box(
+                Modifier.size(Spacing.lg * 2).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Outlined.Key, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        },
+        title = { Text("Reset password?") },
         text = { Text("Send a password reset link to ${state.email}?") },
-        confirmButton = { TextButton(onClick = { confirm = false; onReset() }) { Text("Send link") } },
-        dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } })
+        confirmButton = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                FilledTonalButton(
+                    onClick = { confirm = false; onReset() },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    contentPadding = PaddingValues(Spacing.md),
+                    colors = ButtonDefaults.filledTonalButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                ) { Text("Send link", style = MaterialTheme.typography.titleMedium) }
+                OutlinedButton(
+                    onClick = { confirm = false },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.large,
+                    contentPadding = PaddingValues(Spacing.md)
+                ) { Text("Cancel", style = MaterialTheme.typography.titleMedium) }
+            }
+        }
+    )
 }
 
 @Composable
