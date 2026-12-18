@@ -78,7 +78,7 @@ class ListingPhotoLoader @Inject constructor(private val photos: PhotoRepository
 internal val LocalPhotoLoader = staticCompositionLocalOf<ListingPhotoLoader?> { null }
 
 @Composable
-internal fun ListingPhoto(listing: Listing, ratio: Float = 16f / 9f, feedCard: Boolean = false) {
+internal fun ListingPhoto(listing: Listing, ratio: Float = 16f / 9f, feedCard: Boolean = false, showCountdown: Boolean = true) {
     val loader = LocalPhotoLoader.current
     var photo by remember(listing.id, listing.hasPhoto, loader) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(listing.id, listing.hasPhoto, loader) {
@@ -93,6 +93,7 @@ internal fun ListingPhoto(listing: Listing, ratio: Float = 16f / 9f, feedCard: B
             Image(painterResource(listing.category.illustration), listing.category.label,
                 Modifier.matchParentSize(), contentScale = ContentScale.Fit)
         }
+        if (!showCountdown) return@Box
         if (feedCard) {
             FeedCountdown(listing.minutesLeft, Modifier.align(Alignment.TopStart).padding(Spacing.sm))
             return@Box

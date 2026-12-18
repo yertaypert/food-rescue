@@ -154,29 +154,24 @@ fun ActivityScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun PickupScaffold(title: String, onBack: (() -> Unit)?, content: @Composable (PaddingValues) -> Unit) {
+internal fun PickupScaffold(
+    title: String,
+    onBack: (() -> Unit)?,
+    actions: @Composable RowScope.() -> Unit = {},
+    floatingActionButton: @Composable () -> Unit = {},
+    content: @Composable (PaddingValues) -> Unit
+) {
     Scaffold(topBar = {
         TopAppBar(
             title = { Text(title) },
+            actions = actions,
             navigationIcon = {
                 if (onBack != null) IconButton(onClick = onBack) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
             }
         )
-    }, content = content)
-}
-
-@Composable
-internal fun PickupCard(title: String, subtitle: String, status: String, content: @Composable () -> Unit) {
-    ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(status, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            content()
-        }
-    }
+    }, floatingActionButton = floatingActionButton, content = content)
 }
 
 @Composable

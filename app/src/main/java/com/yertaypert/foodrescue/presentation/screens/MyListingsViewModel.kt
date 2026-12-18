@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
+import com.yertaypert.foodrescue.domain.model.ListingStatus
 import com.yertaypert.foodrescue.domain.model.ListingDraft
 import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.domain.model.LocationData
@@ -83,6 +84,7 @@ data class MyListingsUiState(
     val now: Long = System.currentTimeMillis(),
     val busy: Boolean = false,
     val published: Boolean = false,
+    val returnToActive: Boolean = false,
     val hasExistingPickups: Boolean = false,
     val actionError: String? = null,
     val pickupConfirmation: PickupConfirmationFeedback? = null,
@@ -92,7 +94,13 @@ data class MyListingsUiState(
     val addressError: String? = null,
     val savedAddress: SavedAddress? = null,
     val listingPickupAddresses: Map<String, ListingPickupAddressState> = emptyMap()
-)
+) {
+    private val groups by lazy {
+        listings.partition { it.isAvailable(now) || (it.status == ListingStatus.Reserved && now < it.pickupEndMillis) }
+    }
+    val active get() = groups.first
+    val past get() = groups.second
+}
 
 @HiltViewModel
 class MyListingsViewModel @Inject constructor(private val repository: ListingRepository) : ViewModel() {
@@ -137,7 +145,11 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
         }
     }
 
-    fun resetEditor() = _state.update { it.copy(published = false, actionError = null) }
+    fun resetEditor() = _state.update {
+        it.copy(returnToActive = it.published, published = false, actionError = null)
+    }
+
+    fun onReturnedToActive() = _state.update { it.copy(returnToActive = false) }
 
     fun loadListingPickupAddress(listingId: String, retry: Boolean) {
         val current = _state.value

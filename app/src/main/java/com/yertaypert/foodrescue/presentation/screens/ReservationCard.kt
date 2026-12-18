@@ -12,6 +12,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -95,12 +96,18 @@ internal fun ReservationBadge(status: ReservationStatus) {
         ReservationStatus.Cancelled -> colors.error
         ReservationStatus.Expired -> colors.outline
     }
+    StatusBadge(status.label, accent)
+}
+
+@Composable
+internal fun StatusBadge(label: String, accent: Color) {
+    val colors = MaterialTheme.colorScheme
     Surface(shape = CircleShape, color = accent.copy(alpha = .18f), contentColor = colors.onSurface) {
         Row(Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             verticalAlignment = Alignment.CenterVertically) {
             Surface(Modifier.size(8.dp), shape = CircleShape, color = accent) {}
-            Text(status.label, style = MaterialTheme.typography.labelMedium)
+            Text(label, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

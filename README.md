@@ -14,17 +14,23 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 - Open a listing to see its description, pickup window, and storefront address. Guests and signed-in users can tap **Open in Maps** to look up the public address before reserving. Older listings show the pickup area, with the exact address available in **Activity** after reservation.
 - Givers can add optional pickup instructions when publishing. Signed-in seekers can read them on Listing Detail before reserving.
 - Reserve a listing with a regular account. After **Pickup reserved** appears, tap **View pickup** to open that reservation’s details sheet. **Activity → Upcoming** shows your active reservations. Tap a card to see the six-digit pickup code and use **Open in Maps** for the saved pin or street address. **History** lists completed, cancelled and expired pickups.
-- Post a free, single-portion listing from **My Listings** with an approved business account. Withdraw an available listing or enter the seeker’s code to confirm a handoff during the pickup window. The regular account then sees **Picked up** in Activity.
+- As an approved business, publish free, single-portion listings and manage handoffs in **My Listings**.
 - Sign up, log in, reset a password, or log out through Firebase Authentication. Firestore stores account profiles.
 - Sort available listings by approximate distance when location is available and by pickup deadline otherwise.
 - View loading, empty, and retry states in the feed.
 - Receive Firebase Cloud Messaging notifications. Firebase Analytics records screen views and successful reservations.
 
+### My Listings
+
+- Tap the floating **New listing** button on either tab. Fill in **Food details**, **Pickup location** and **Pickup time**, then tap **Publish free listing** to return to **Active**.
+- **Active** shows available and reserved listings until the pickup deadline. Check the status badge, pickup window and address on each card. You can withdraw an available listing or confirm a reserved pickup during its window.
+- **Past** shows picked up, withdrawn and expired listings. Inbox entries open the matching listing in the appropriate tab.
+
 ### Food photos
 
 In **My Listings → New listing**, tap **Add photo** to take a picture or choose one from the gallery. Preview, replace or remove it before publishing. Photos are public and stay accessible by listing ID after pickup or expiry. Keep people and private details out of the frame.
 
-Feed uses wide photo cards and a compact **Ending soon** strip. Listing Detail shows a taller crop. A category illustration fills the same space while the image loads or when no image is available.
+Feed uses wide photo cards and a compact **Ending soon** strip. Listing Detail shows a taller crop. My Listings uses square thumbnails. A category illustration fills the same space while the image loads or when no image is available.
 
 The app rotates and re-encodes the image on the device as a JPEG up to 1,024 pixels on the long edge and 150 KiB. It writes the photo and listing together. A photo adds one Firestore write and one document read per uncached fetch. Monitor the [Spark quotas](https://firebase.google.com/docs/firestore/quotas) and remove obsolete demo photos manually from `listingPhotos` as needed. No Cloud Storage bucket or billing upgrade is required.
 
@@ -48,7 +54,7 @@ The feed opens to **All Almaty** on first launch. Use the location selector to r
 - The no-key pilot uses the public Photon service at up to one request per second per phone, with Android geocoding as a fallback and OpenFreeMap for tiles. To use Geoapify search and maps, set `foodRescueGeoapifyKey` in your user Gradle properties (`~/.gradle/gradle.properties`) or set `FOOD_RESCUE_GEOAPIFY_KEY` before building. **Enter address manually** uses Android’s exact-address lookup. [Photon usage](https://github.com/komoot/photon#readme) · [OpenFreeMap](https://openfreemap.org/) · [Geoapify pricing](https://www.geoapify.com/pricing/)
 - With a device fix or saved address, the feed sorts available Almaty listings by approximate distance from rounded pickup coordinates. **Ending soon** always uses pickup deadlines.
 - If current location is unavailable, the feed uses the saved address when available and otherwise sorts by pickup deadline. Choose **All Almaty** to use deadline order at any time.
-- Approved businesses can manage reusable **Pickup addresses** in **My Listings**. New listings display the selected storefront’s full address publicly. The address book stays private, and only the donor and active claimant can read the saved pickup pin. Deploy the updated `firestore.rules` before releasing an app build that publishes storefront addresses.
+- Approved businesses can tap the location pin at the top of **My Listings** to manage **Pickup addresses**. New listings display the selected storefront’s full address publicly. The address book stays private, and only the donor and active claimant can read the saved pickup pin. Deploy the updated `firestore.rules` before releasing an app build that publishes storefront addresses.
 
 Try **Абая 44**, **проспект Абая 44** or **Абай даңғылы 44** in either address picker. Known spellings share one street identity. For numbered queries, intersections and different buildings trigger Android lookup and appear as **Approximate** if retained. A pin keeps its selected coordinates. Russian aliases appear below known local addresses and do not change existing saved addresses.
 
@@ -72,7 +78,8 @@ The address feature uses the existing Firestore setup.
 
 1. As an approved business, publish a test listing with a pickup window that includes the current time.
 2. As a regular user, reserve it and tap **View pickup**. Check that the correct reservation opens in **Activity → Upcoming**. Note the six-digit code shown in two groups of three. Close and reopen the sheet to check that the code stays the same.
-3. As the business, open **My Listings → Confirm pickup**. Enter an incorrect code and check that the listing stays reserved. Enter the correct code and check that the seeker sees **Picked up** in Activity.
+3. As the business, open **My Listings → Active → Confirm pickup**. Enter an incorrect six-digit code and tap **Confirm**. Check that the six boxes clear and the listing stays reserved.
+4. Enter the correct code and tap **Confirm**. Verify that the business sees **Picked up** in **My Listings → Past** and the seeker sees it in **Activity → History**.
 
 This uses the existing Firestore database on Firebase Spark. Publish the updated Firestore rules when updating both accounts to the new build. Older builds will need the update to confirm a pickup.
 
