@@ -53,6 +53,13 @@ service cloud.firestore {
         && data.longitude is number && data.longitude >= -180 && data.longitude <= 180;
     }
 
+    function validListingDetails(data) {
+      return validText(data.title, 100) && validText(data.description, 1000)
+        && data.category in ['Bakery', 'Produce', 'Meals', 'Drinks', 'Dairy']
+        && data.pickupStart is timestamp && data.pickupEnd is timestamp
+        && data.pickupStart < data.pickupEnd && request.time < data.pickupEnd;
+    }
+
     function validNewListing(id, data) {
       let approval = /databases/$(database)/documents/pilotBusinesses/$(request.auth.uid);
       let pickup = getAfter(addressPath(id)).data;
@@ -67,14 +74,10 @@ service cloud.firestore {
         && exists(approval)
         && data.giverName == get(approval).data.businessName
         && validText(data.giverName, 120)
-        && validText(data.title, 100)
-        && validText(data.description, 1000)
+        && validListingDetails(data)
         && validText(data.area, 120)
-        && data.category in ['Bakery', 'Produce', 'Meals', 'Drinks', 'Dairy']
         && data.latitudeCell is int && data.latitudeCell >= -9000 && data.latitudeCell <= 9000
         && data.longitudeCell is int && data.longitudeCell >= -18000 && data.longitudeCell <= 18000
-        && data.pickupStart is timestamp && data.pickupEnd is timestamp
-        && data.pickupStart < data.pickupEnd && request.time < data.pickupEnd
         && data.status == 'Available' && data.activeReservationId == ''
         && !exists(addressPath(id)) && validAddress(pickup)
         && (!('publicPickupAddress' in data) || (validText(data.publicPickupAddress, 300)
@@ -174,6 +177,14 @@ service cloud.firestore {
     match /listings/{id} {
       allow read: if true;
       allow create: if signedIn() && validNewListing(id, request.resource.data);
+      allow update: if signedIn() && resource.data.ownerId == request.auth.uid
+        && resource.data.status == 'Available' && resource.data.activeReservationId == ''
+        && request.time < resource.data.pickupEnd
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'description', 'category', 'pickupStart', 'pickupEnd'
+        ])
+        && exists(/databases/$(database)/documents/pilotBusinesses/$(request.auth.uid))
+        && validListingDetails(request.resource.data);
       allow update: if signedIn()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'activeReservationId'])
         && (reserveListing(id, resource.data, request.resource.data)

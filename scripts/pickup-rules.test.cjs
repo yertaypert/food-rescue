@@ -506,3 +506,58 @@ test('only an approved publisher can attach bounded bytes during creation', asyn
     await assertSucceeds(publish(donor, 'food'));
     await assertFails(setDoc(doc(donor, 'listingPhotos/food'), photo));
 });
+
+test('approved owner edits available food, preserves reservation history and can still withdraw', async () => {
+    const donor = client('donor');
+    const buyer = client('buyer');
+    const ref = doc(donor, 'listings/food');
+    await publish(donor, 'food');
+    const changes = {
+        title: 'Soup', description: 'One bowl', category: 'Meals',
+        pickupStart: Timestamp.fromMillis(Date.now() + 60_000),
+        pickupEnd: Timestamp.fromMillis(Date.now() + 900_000),
+    };
+    await assertSucceeds(updateDoc(ref, changes));
+    const updated = await getDocFromServer(doc(buyer, 'listings/food'));
+    for (const [key, value] of Object.entries(changes)) assert.deepEqual(updated.get(key), value);
+    await assertSucceeds(reserve(buyer, 'buyer', 'food', first));
+    await assertFails(updateDoc(ref, { title: 'Reserved food' }));
+    await assertSucceeds(finish(buyer, 'food', first, true));
+    await assertSucceeds(updateDoc(ref, { title: 'Tomato soup' }));
+    assert.equal((await getDocFromServer(doc(buyer, 'reservations', first))).get('title'), 'Soup');
+    await assertSucceeds(updateDoc(ref, { status: 'Withdrawn' }));
+    await assertFails(updateDoc(ref, { title: 'Withdrawn food' }));
+});
+
+test('edits reject non-owners, revoked approval, invalid details and changes to protected fields', async () => {
+    const donor = client('donor');
+    const ref = doc(donor, 'listings/food');
+    await publish(donor, 'food');
+    for (const db of [client('other-donor'), client('buyer'), env.unauthenticatedContext().firestore()]) {
+        await assertFails(updateDoc(doc(db, 'listings/food'), { title: 'Changed' }));
+    }
+    for (const patch of [
+        { title: ' ' }, { title: 'a'.repeat(101) }, { description: 'b'.repeat(1001) },
+        { category: 'Unknown' }, { pickupStart: Timestamp.fromMillis(Date.now() + 999_000) },
+        { pickupEnd: Timestamp.fromMillis(Date.now() - 1000) }, { pickupEnd: 'tomorrow' },
+        { publicPickupAddress: 'Changed' }, { latitudeCell: 0 }, { hasPhoto: true },
+        { ownerId: 'other-donor' }, { giverName: 'Fake' }, { activeReservationId: first },
+        { status: 'Withdrawn', title: 'Mixed update' },
+    ]) await assertFails(updateDoc(ref, patch));
+    await env.withSecurityRulesDisabled(ctx => deleteDoc(doc(ctx.firestore(), 'pilotBusinesses/donor')));
+    await assertFails(updateDoc(ref, { title: 'No approval' }));
+});
+
+test('an edit cannot reopen expired, picked-up or inconsistently reserved listings', async () => {
+    const donor = client('donor');
+    for (const [id, fields] of [
+        ['expired', { pickupEnd: Timestamp.fromMillis(Date.now() - 1000) }],
+        ['completed', { status: 'PickedUp' }],
+        ['linked', { activeReservationId: first }],
+    ]) {
+        await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'listings', id), listing(fields)));
+        await assertFails(updateDoc(doc(donor, 'listings', id), {
+            title: 'Reopened', pickupEnd: Timestamp.fromMillis(Date.now() + 900_000),
+        }));
+    }
+});

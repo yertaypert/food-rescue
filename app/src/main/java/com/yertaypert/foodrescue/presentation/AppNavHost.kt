@@ -32,6 +32,7 @@ import androidx.navigation.navArgument
 import com.yertaypert.foodrescue.presentation.screens.BusinessSignUpRoute
 import com.yertaypert.foodrescue.presentation.screens.ClaimsRoute
 import com.yertaypert.foodrescue.presentation.screens.DetailRoute
+import com.yertaypert.foodrescue.presentation.screens.EditListingRoute
 import com.yertaypert.foodrescue.presentation.screens.EditProfileRoute
 import com.yertaypert.foodrescue.presentation.screens.FeedRoute
 import com.yertaypert.foodrescue.presentation.screens.FeedViewModel
@@ -62,8 +63,10 @@ object Routes {
     const val SETTINGS = "settings"
     const val CLAIMS = "claims"
     const val MY_LISTINGS = "my_listings"
+    const val EDIT_LISTING = "edit_listing/{listingId}"
     const val NEW_LISTING = "new_listing"
     const val EXISTING_PICKUPS = "existing_pickups"
+    fun editListing(id: String) = EDIT_LISTING.replace("{listingId}", android.net.Uri.encode(id))
     fun detail(id: String) = "detail/$id"
 }
 
@@ -124,7 +127,7 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                 return@LaunchedEffect
             }
         }
-        val businessRoute = route in setOf(Routes.MY_LISTINGS, Routes.NEW_LISTING, Routes.EXISTING_PICKUPS)
+        val businessRoute = route in setOf(Routes.MY_LISTINGS, Routes.NEW_LISTING, Routes.EDIT_LISTING, Routes.EXISTING_PICKUPS)
         if ((businessRoute && !isBusiness) ||
             (route == Routes.CLAIMS && (session.uid == null || isBusiness)) ||
             (route in setOf(Routes.PROFILE, Routes.SETTINGS) && session.uid == null) ||
@@ -300,6 +303,7 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                     MyListingsRoute(
                         targetId = listingsEntry.savedStateHandle["inboxTarget"],
                         userId = requireNotNull(session.uid),
+                        onEditListing = { navController.navigate(Routes.editListing(it.id)) },
                         onNewListing = {
                             viewModel.resetEditor()
                             navController.navigate(Routes.NEW_LISTING)
@@ -307,6 +311,13 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                         onExistingPickups = { navController.navigate(Routes.EXISTING_PICKUPS) },
                         viewModel = viewModel
                     )
+                }
+            }
+            composable(Routes.EDIT_LISTING,
+                arguments = listOf(navArgument("listingId") { type = NavType.StringType })
+            ) { entry ->
+                if (isBusiness && session.uid != null) {
+                    EditListingRoute(hiltViewModel(entry, key = session.uid)) { navController.popBackStack() }
                 }
             }
             composable(Routes.NEW_LISTING) { editorEntry ->

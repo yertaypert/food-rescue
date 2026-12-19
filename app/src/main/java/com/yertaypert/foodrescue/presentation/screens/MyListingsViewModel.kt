@@ -270,9 +270,7 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
             pickupInstructions = pickupInstructions.trim().takeIf(String::isNotEmpty),
             photoJpeg = photoJpeg
         )
-        val error = when {
-            draft.title.length !in 1..100 -> "Enter a food name between 1 and 100 characters."
-            draft.description.length !in 1..1000 -> "Enter a description between 1 and 1,000 characters."
+        val error = foodDetailsError(draft.title, draft.description) ?: when {
             addressId.isBlank() -> "Choose a pickup address."
             (draft.pickupInstructions?.length ?: 0) > MAX_PICKUP_INSTRUCTIONS_LENGTH ->
                 "Keep pickup instructions to $MAX_PICKUP_INSTRUCTIONS_LENGTH characters or fewer."

@@ -30,7 +30,10 @@ Account choices, appearance, addresses, photo sources, pickup scheduling and pic
 
 - Tap the floating **New listing** button on either tab. Fill in **Food details**, **Pickup location** and **Pickup time**, then tap **Publish free listing** to return to **Active**.
 - **Active** shows available and reserved listings until the pickup deadline. Check the status badge, pickup window and address on each card. You can withdraw an available listing or confirm a reserved pickup during its window.
-- **Past** shows picked up, withdrawn and expired listings. Inbox entries open the matching listing in the appropriate tab.
+- Approved owners can choose **Edit listing** on an available, unreserved listing. Change the food name, description, category or pickup window and tap **Save changes**. The photo, pickup address and instructions stay fixed. If the listing changes, expires or gets reserved before saving, return to **My Listings** to review its current status.
+- **Withdraw listing** removes the listing from the public feed and preserves it in the owner's history. **Past** shows picked up, withdrawn and expired listings. Inbox entries open the matching listing in the appropriate tab.
+
+Publish the updated `firestore.rules` before trying edits against a live Firebase project. Older rules reject changes to listing details.
 
 ### Food photos
 
@@ -133,7 +136,7 @@ To test: sign in, allow notifications, copy the token from `adb logcat -s PushSe
 
 Firebase Analytics logs:
 
-- `screen_view` with a `screen_name` parameter for every screen (`feed`, `listing_detail`, `login`, `sign_up`, `business_sign_up`, `profile`, `claims`, `my_listings`, `new_listing`). Routes call `TrackScreenView(...)`.
+- `screen_view` with a `screen_name` parameter for every screen (`feed`, `listing_detail`, `login`, `sign_up`, `business_sign_up`, `profile`, `claims`, `my_listings`, `new_listing`, `edit_listing`). Routes call `TrackScreenView(...)`.
 - `claim_created` after a reservation is successfully saved, with `length` (`long` / `short`), `listing_id`, and `category`.
 
 To see events immediately, enable debug mode, force-stop and reopen the app, then open **Analytics → DebugView**:

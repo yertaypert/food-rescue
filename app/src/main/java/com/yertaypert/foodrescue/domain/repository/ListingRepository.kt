@@ -3,6 +3,7 @@ package com.yertaypert.foodrescue.domain.repository
 import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingDraft
+import com.yertaypert.foodrescue.domain.model.ListingDetails
 import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.domain.model.PickupAddress
 import com.yertaypert.foodrescue.domain.model.Reservation
@@ -20,6 +21,7 @@ interface ListingRepository {
     suspend fun savePickupLocation(id: String?, location: LocationData, label: String): SavedAddress
     suspend fun removePickupLocation(id: String)
     suspend fun publish(draft: ListingDraft)
+    suspend fun editListing(original: Listing, changes: ListingDetails)
     suspend fun reserve(listingId: String): String
     suspend fun cancel(reservation: Reservation)
     suspend fun getPickupCode(reservation: Reservation): String

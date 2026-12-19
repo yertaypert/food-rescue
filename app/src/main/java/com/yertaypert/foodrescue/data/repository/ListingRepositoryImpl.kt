@@ -17,6 +17,7 @@ import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingDraft
+import com.yertaypert.foodrescue.domain.model.ListingDetails
 import com.yertaypert.foodrescue.domain.model.ListingStatus
 import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.domain.model.PickupAddress
@@ -158,6 +159,35 @@ class ListingRepositoryImpl @Inject constructor(
             draft.pickupInstructions?.let { instructions ->
                 transaction.set(pickupInstructions.document(listing.id), mapOf("text" to instructions))
             }
+        }.await()
+    }
+
+    override suspend fun editListing(original: Listing, changes: ListingDetails) {
+        val uid = userId()
+        val ref = listings.document(original.id)
+        firestore.runTransaction { transaction ->
+            val snapshot = transaction.get(ref)
+            if (!snapshot.exists()) throw ListingUnavailableException()
+            val current = snapshot.toListing()
+            val now = System.currentTimeMillis()
+            if (current.ownerId != uid || !current.canEdit(now) ||
+                current.editableDetails() != original.editableDetails() ||
+                !transaction.get(approvals.document(uid)).exists()
+            ) throw ListingUnavailableException()
+            require(changes.pickupStartMillis < changes.pickupEndMillis && now < changes.pickupEndMillis)
+            val fields = mutableMapOf<String, Any>(
+                "title" to changes.title,
+                "description" to changes.description,
+                "category" to changes.category.name
+            )
+            // Keep the original Firestore precision for unchanged times.
+            if (current.pickupStartMillis != changes.pickupStartMillis) {
+                fields["pickupStart"] = Timestamp(Date(changes.pickupStartMillis))
+            }
+            if (current.pickupEndMillis != changes.pickupEndMillis) {
+                fields["pickupEnd"] = Timestamp(Date(changes.pickupEndMillis))
+            }
+            transaction.update(ref, fields)
         }.await()
     }
 

@@ -15,6 +15,7 @@ internal object UnusedListingRepository : ListingRepository {
     override suspend fun savePickupLocation(id: String?, location: LocationData, label: String) = unused()
     override suspend fun removePickupLocation(id: String) = unused()
     override suspend fun publish(draft: ListingDraft) = unused()
+    override suspend fun editListing(original: Listing, changes: ListingDetails) = unused()
     override suspend fun reserve(listingId: String) = unused()
     override suspend fun cancel(reservation: Reservation) = unused()
     override suspend fun getPickupCode(reservation: Reservation) = unused()

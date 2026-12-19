@@ -95,6 +95,7 @@ import java.time.ZoneId
 fun MyListingsRoute(
     userId: String,
     onNewListing: () -> Unit,
+    onEditListing: (Listing) -> Unit,
     onExistingPickups: () -> Unit,
     targetId: String? = null,
     viewModel: MyListingsViewModel = hiltViewModel()
@@ -103,7 +104,7 @@ fun MyListingsRoute(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showAddresses by rememberSaveable { mutableStateOf(false) }
     MyListingsScreen(
-        state, viewModel::retry, onNewListing, onExistingPickups,
+        state, viewModel::retry, onNewListing, onEditListing, onExistingPickups,
         viewModel::withdraw, viewModel::confirm, viewModel::clearPickupConfirmation,
         targetId = targetId,
         onReturnedToActive = viewModel::onReturnedToActive,
@@ -466,6 +467,7 @@ internal fun MyListingsScreen(
     state: MyListingsUiState,
     onRetry: () -> Unit,
     onNewListing: () -> Unit,
+    onEditListing: (Listing) -> Unit,
     onExistingPickups: () -> Unit,
     onWithdraw: (Listing) -> Unit,
     onConfirm: (Listing, String) -> Unit,
@@ -562,9 +564,18 @@ internal fun MyListingsScreen(
                                 onRetry = { onLoadListingPickupAddress(listing.id, true) }
                             ) {
                                 if (listing.isAvailable(state.now)) {
-                                    TextButton(enabled = !state.busy, onClick = {
-                                        pendingWithdrawalId = listing.id
-                                    }) { Text("Withdraw listing") }
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                        if (canPublish && listing.canEdit(state.now)) {
+                                            OutlinedButton(enabled = !state.busy, onClick = { onEditListing(listing) }) {
+                                                Icon(Icons.Outlined.Edit, contentDescription = null)
+                                                Spacer(Modifier.width(Spacing.xs))
+                                                Text("Edit listing")
+                                            }
+                                        }
+                                        TextButton(enabled = !state.busy, onClick = {
+                                            pendingWithdrawalId = listing.id
+                                        }) { Text("Withdraw listing") }
+                                    }
                                 } else if (reservationId != null && listing.canConfirmPickup(state.now) &&
                                     state.pickupConfirmation?.let { it.reservationId == reservationId && it.error == null } != true
                                 ) {
@@ -686,7 +697,7 @@ private fun ConfirmPickupDialog(
 }
 
 @Composable
-private fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
     OutlinedCard(shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -825,6 +836,25 @@ internal fun PhotoField(
 }
 
 @Composable
+internal fun FoodDetailsFields(
+    title: String,
+    description: String,
+    category: Category,
+    enabled: Boolean,
+    onTitle: (String) -> Unit,
+    onDescription: (String) -> Unit,
+    onCategory: (Category) -> Unit
+) {
+    OutlinedTextField(title, onTitle, Modifier.fillMaxWidth(), enabled = enabled,
+        label = { Text("Food name") }, singleLine = true)
+    OutlinedTextField(description, onDescription, Modifier.fillMaxWidth(), enabled = enabled,
+        label = { Text("Description") }, minLines = 2)
+    CategorySelector("Category", Category.entries.map { it.label }, category.label, onSelect = { label ->
+        if (enabled) onCategory(Category.entries.first { it.label == label })
+    })
+}
+
+@Composable
 internal fun ListingForm(
     state: MyListingsUiState,
     address: SavedAddress?,
@@ -853,13 +883,8 @@ internal fun ListingForm(
         item {
             FormSection("Food details") {
                 PhotoField(photo, enabled, onChoosePhoto, onRemovePhoto)
-                OutlinedTextField(title, { title = it }, Modifier.fillMaxWidth(), enabled = enabled,
-                    label = { Text("Food name") }, singleLine = true)
-                OutlinedTextField(description, { description = it }, Modifier.fillMaxWidth(), enabled = enabled,
-                    label = { Text("Description") }, minLines = 2)
-                CategorySelector("Category", Category.entries.map { it.label }, category.label, onSelect = { label ->
-                    if (enabled) category = Category.entries.first { it.label == label }
-                })
+                FoodDetailsFields(title, description, category, enabled,
+                    onTitle = { title = it }, onDescription = { description = it }, onCategory = { category = it })
             }
         }
         item {
@@ -931,7 +956,7 @@ internal fun ListingForm(
 @Composable
 private fun previewMyListings(state: MyListingsUiState) {
     FoodRescueTheme {
-        MyListingsScreen(state, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> }, targetId = null)
+        MyListingsScreen(state, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> }, targetId = null)
     }
 }
 

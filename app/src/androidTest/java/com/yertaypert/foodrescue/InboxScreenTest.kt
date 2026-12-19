@@ -98,7 +98,7 @@ class InboxScreenTest {
                         onOpen = { target = it.targetId })
                 } else if (business) {
                     MyListingsScreen(MyListingsUiState(loading = false, approved = true, listings = listings),
-                        {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> }, targetId = target)
+                        {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, { _, _ -> }, targetId = target)
                 } else {
                     ActivityScreen(ActivityUiState(loading = false, past = rows),
                         {}, {}, {}, {}, { _, _ -> }, targetId = target)

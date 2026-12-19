@@ -31,7 +31,19 @@ data class Listing(
 
     fun isAvailable(now: Long) = status == ListingStatus.Available && now < pickupEndMillis
 
+    fun canEdit(now: Long) = isAvailable(now) && activeReservationId == null
+
+    fun editableDetails() = ListingDetails(title, description, category, pickupStartMillis, pickupEndMillis)
+
     fun atTime(now: Long): Listing = if (pickupEndMillis == Long.MAX_VALUE) this else copy(
         minutesLeft = remainingPickupMinutes(pickupEndMillis, now)
     )
 }
+
+data class ListingDetails(
+    val title: String,
+    val description: String,
+    val category: Category,
+    val pickupStartMillis: Long,
+    val pickupEndMillis: Long
+)

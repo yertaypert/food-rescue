@@ -32,6 +32,7 @@ class MyListingsScreenTest {
     private var state by mutableStateOf(MyListingsUiState(loading = false, approved = true,
         listings = listOf(bread), now = 10))
     private var code = ""
+    private var editing: Listing? = null
     private var withdrawn: Listing? = null
     private var newListings = 0
 
@@ -41,7 +42,7 @@ class MyListingsScreenTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides if (large) Density(density.density, 1.6f) else density) {
                 FoodRescueTheme(darkTheme = large) {
-                    MyListingsScreen(state, {}, { newListings++ }, {}, { withdrawn = it },
+                    MyListingsScreen(state, {}, { newListings++ }, { editing = it }, {}, { withdrawn = it },
                         { _, input ->
                             code = input
                             state = state.copy(pickupConfirmation = PickupConfirmationFeedback("r", "Wrong code"))
@@ -79,6 +80,21 @@ class MyListingsScreenTest {
         assertTrue(action.getUnclippedBoundsInRoot().bottom <= fab.getUnclippedBoundsInRoot().top)
         action.performClick()
         compose.onNodeWithText("Bread 8 will be removed from the feed.").assertIsDisplayed()
+    }
+
+    @Test fun editRequiresApprovalAndAnUnreservedActiveListing() {
+        show()
+        compose.onNodeWithText("Edit listing").performClick()
+        compose.runOnIdle { assertEquals(bread, editing); state = state.copy(approved = false) }
+        compose.onNodeWithText("Edit listing").assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(approved = true, listings = listOf(reserved)) }
+        compose.onNodeWithText("Edit listing").assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(listings = listOf(bread.copy(activeReservationId = "r"))) }
+        compose.onNodeWithText("Edit listing").assertDoesNotExist()
+        compose.runOnIdle { state = state.copy(listings = listOf(bread), now = 20) }
+        compose.onNodeWithText("Past").performClick()
+        compose.onNodeWithText("Expired").assertIsDisplayed()
+        compose.onNodeWithText("Edit listing").assertDoesNotExist()
     }
 
     @Test fun approvalAndWithdrawal() {
