@@ -1,5 +1,9 @@
 package com.yertaypert.foodrescue
 
+import androidx.room.Room
+import com.yertaypert.foodrescue.data.local.AddressDatabase
+import com.yertaypert.foodrescue.data.location.AddressSuggestionCache
+import org.junit.After
 import android.os.SystemClock
 import android.view.MotionEvent
 import androidx.compose.ui.test.*
@@ -20,13 +24,19 @@ import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 
-// Live lookup tests opt in with -e liveAddresses true. No address is persisted.
+// Live tests opt in with -e liveAddresses true. Only the restart test uses a dedicated disk cache.
 class AddressPickerTest {
     @get:Rule val compose = createComposeRule()
     private val streets = AlmatyStreets()
     private val manual = AndroidAlmatyAddressLookup(
         InstrumentationRegistry.getInstrumentation().targetContext, streets)
-    private val search = GeoapifyAddressSearch(PhotonAddressSearch(), streets, manual)
+    private val database = Room.inMemoryDatabaseBuilder(
+        InstrumentationRegistry.getInstrumentation().targetContext, AddressDatabase::class.java
+    ).build()
+    private val search = GeoapifyAddressSearch(PhotonAddressSearch(), streets, manual,
+        AddressSuggestionCache(database.addresses()))
+
+    @After fun closeDatabase() = database.close()
 
     private var outcome: LocationOutcome = LocationOutcome.NoFix
     private val provider = object : LocationProvider {
@@ -197,6 +207,40 @@ class AddressPickerTest {
 
     private fun requireLive() {
         assumeTrue(InstrumentationRegistry.getArguments().getString("liveAddresses") == "true")
+    }
+
+    // Run with -e cachePhase online, then restart instrumentation in airplane mode with -e cachePhase offline.
+    @Test fun cachedPickerAcrossProcesses() {
+        requireLive()
+        val phase = InstrumentationRegistry.getArguments().getString("cachePhase")
+        assumeTrue(phase == "online" || phase == "offline")
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val name = "picker-restart-test.db"
+        if (phase == "online") context.deleteDatabase(name)
+        val disk = Room.databaseBuilder(context, AddressDatabase::class.java, name).build()
+        try {
+            val noFallback = object : AlmatyAddressLookup by manual {
+                override suspend fun suggest(query: String): List<AddressMatch> =
+                    throw AddressLookupUnavailableException()
+            }
+            val source = GeoapifyAddressSearch(PhotonAddressSearch(), streets, noFallback,
+                AddressSuggestionCache(disk.addresses()))
+            val model = AddressPickerViewModel(source, manual, provider)
+            compose.setContent {
+                FoodRescueTheme {
+                    AddressPicker(null, false, { _, _ -> error("Should not save") }, {}, viewModel = model)
+                }
+            }
+            compose.onNodeWithText("Search for an address").performClick()
+            compose.onNode(hasSetTextAction()).performTextInput("Абая 44")
+            val alias = hasText("проспект Абая 44", ignoreCase = true)
+            compose.waitUntil(20000) { compose.onAllNodes(alias).fetchSemanticsNodes().isNotEmpty() }
+            compose.onAllNodes(alias)[0].performClick()
+            compose.onNodeWithText("Confirm address").assertIsEnabled()
+        } finally {
+            disk.close()
+            if (phase == "offline") context.deleteDatabase(name)
+        }
     }
 
     @Test fun pairedAddressesAndPins() {

@@ -6,6 +6,7 @@
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="sharedpref" path="feed_location.xml" />
+        <exclude domain="database" path="address_search.db" />
         <exclude domain="sharedpref" path="giver_alerts.xml" />
         <!-- TODO: Use <include> and <exclude> to control what is backed up.
         <include .../>
@@ -14,6 +15,7 @@
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="feed_location.xml" />
+        <exclude domain="database" path="address_search.db" />
         <exclude domain="sharedpref" path="giver_alerts.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -58,11 +58,18 @@ The feed opens to **All Almaty** on first launch. Use the location selector to r
 - Open the location selector and choose **Add new address**. Search for an address, move the map under the pin, or tap the location button to center on an approximate device fix. Only the location button needs permission. Check the pin and use the pencil to correct the address without moving it.
 - Choose **Home**, **Work** or **Other** with an optional custom label, then tap **Confirm address**. The Feed header shows the label or street address. The menu beside a saved address lets you edit or remove it. Business pickup addresses use an optional location name and require a street and building number.
 - The no-key pilot uses the public Photon service at up to one request per second per phone, with Android geocoding as a fallback and OpenFreeMap for tiles. To use Geoapify search and maps, set `foodRescueGeoapifyKey` in your user Gradle properties (`~/.gradle/gradle.properties`) or set `FOOD_RESCUE_GEOAPIFY_KEY` before building. **Enter address manually** uses Android’s exact-address lookup. [Photon usage](https://github.com/komoot/photon#readme) · [OpenFreeMap](https://openfreemap.org/) · [Geoapify pricing](https://www.geoapify.com/pricing/)
+- Address suggestions try the network first. If the request fails, Room supplies previously fetched results for the same provider and query, including recognized street aliases. The app keeps up to 100 searches on this device across sessions and excludes the cache from backup and device transfer. It does not cache device fixes, reverse lookups or manual searches.
 - With a device fix or saved address, the feed sorts available Almaty listings by approximate distance from rounded pickup coordinates. **Ending soon** always uses pickup deadlines.
 - If current location is unavailable, the feed uses the saved address when available and otherwise sorts by pickup deadline. Choose **All Almaty** to use deadline order at any time.
 - Approved businesses can tap the location pin at the top of **My Listings** to manage **Pickup addresses**. New listings display the selected storefront’s full address publicly. The address book stays private, and only the donor and active claimant can read the saved pickup pin. Deploy the updated `firestore.rules` before releasing an app build that publishes storefront addresses.
 
 Try **Абая 44**, **проспект Абая 44** or **Абай даңғылы 44** in either address picker. Known spellings share one street identity. For numbered queries, intersections and different buildings trigger Android lookup and appear as **Approximate** if retained. A pin keeps its selected coordinates. Russian aliases appear below known local addresses and do not change existing saved addresses.
+
+#### Verify offline address suggestions
+
+Search for **Абая 44** online and wait for an exact match. Close the app, enable airplane mode with Wi-Fi off, then reopen it and repeat the search. Select the result and check that **Confirm address** is enabled. New searches and map tiles may still need connectivity.
+
+`AddressCacheTest` covers database reopening, refresh, eviction and offline matching. To repeat the live picker check, run `AddressPickerTest#cachedPickerAcrossProcesses` twice with `-e liveAddresses true`. Pass `-e cachePhase online` first and `-e cachePhase offline` after disabling connectivity. The test uses its own database and disables the Android geocoder fallback.
 
 #### Rebuilding the street dictionary
 
@@ -156,6 +163,7 @@ Normal reports can take up to 24 hours.
 - Navigation Compose
 - Play Services Location (fused provider) + framework Geocoder
 - Kotlin coroutines + Flow
+- Retrofit and Gson for address search, Room for offline suggestions
 
 ## Project structure
 
@@ -165,7 +173,7 @@ app/src/main/java/com/yertaypert/foodrescue/
 ├── FoodRescueApplication.kt        # Hilt application
 ├── data/
 │   ├── analytics/                  # Firebase Analytics implementation
-│   ├── local/                      # Compose preview data
+│   ├── local/                      # Room address cache and Compose preview data
 │   ├── location/                   # Device location, address lookup, and local preferences
 │   ├── notifications/              # FCM service + notification helper
 │   ├── remote/                     # Legacy recipe API and mapper

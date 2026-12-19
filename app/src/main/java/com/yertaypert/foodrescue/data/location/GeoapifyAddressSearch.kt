@@ -22,7 +22,8 @@ private const val TAG = "AddressSearch"
 class GeoapifyAddressSearch @Inject constructor(
     private val photon: PhotonAddressSearch,
     private val streets: AlmatyStreets,
-    private val androidLookup: AlmatyAddressLookup
+    private val androidLookup: AlmatyAddressLookup,
+    private val cache: AddressSuggestionCache
 ) : AddressSearch {
     private val api by lazy {
         Retrofit.Builder().baseUrl("https://api.geoapify.com/")
@@ -33,9 +34,11 @@ class GeoapifyAddressSearch @Inject constructor(
 
     override suspend fun suggest(query: String): List<AddressMatch> =
         streets.matcher().suggestions(query, primary = { text ->
-            if (usesGeoapify) api.suggest(text, BuildConfig.GEOAPIFY_KEY).results.orEmpty()
-                .mapNotNull { it.toMatch() }
-            else photon.suggest(text)
+            cache.lookup(text, usesGeoapify) {
+                if (usesGeoapify) api.suggest(text, BuildConfig.GEOAPIFY_KEY).results.orEmpty()
+                    .mapNotNull { it.toMatch() }
+                else photon.suggest(text)
+            }
         }, fallback = androidLookup::suggest)
 
     override suspend fun reverse(latitude: Double, longitude: Double): AddressMatch? {
