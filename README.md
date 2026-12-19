@@ -26,7 +26,7 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 
 [Watch the silent two-minute pickup flow demo](design/demo.mp4)
 
-The recording shows an approved business publishing a listing, a guest browsing it, a regular user reserving and viewing the pickup code, the business confirming the handoff, and the completed pickup appearing in History.
+The recording follows a pastry box from publication through reservation, pickup code verification and History. At 1:32, the demo switches to category filters, business search, choosing a location on the map and enabling dark mode.
 
 ## Build & run
 
@@ -417,6 +417,6 @@ Compose renders `StateFlow` UI state exposed by per-screen ViewModels and sends 
 | DD-2 README | Must | This README covers the app idea, features, requirements, Firebase/Geoapify setup, rules/index deployment, business approval, local emulators, libraries and versions. |
 | DD-3 architecture | Must | `design/mvvm-architecture.png` embedded above with actual layers/connections and an updated package tree. |
 | DD-4 screenshots (Should) | Should | Six current screenshots in `design/screenshots/` embedded above, including dark mode. |
-| DD-5 demo video (Should) | Should | Silent 92-second `design/demo.mp4` linked in [Demo](#demo). |
+| DD-5 demo video (Should) | Should | Silent two-minute `design/demo.mp4` linked in [Demo](#demo). |
 | DD-6 debug APK | Must | Normal `assembleDebug` APK attached to GitHub release [`v1.0.0`](https://github.com/yertaypert/food-rescue/releases/tag/v1.0.0). |
 | DD-7 skills table (Should) | Should | This table maps each Must requirement to its implementation and evidence. |
