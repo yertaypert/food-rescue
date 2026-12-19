@@ -74,7 +74,8 @@ fun ProfileRoute(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MyAddresses(feed: FeedViewModel, onDismiss: () -> Unit) {
-    val location by feed.location.collectAsStateWithLifecycle()
+    val feedState by feed.uiState.collectAsStateWithLifecycle()
+    val location = feedState.location
     val saved = location.preference
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     val id = editing

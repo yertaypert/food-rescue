@@ -35,8 +35,6 @@ class DetailViewModel @Inject constructor(
     private val listingId: String = checkNotNull(savedStateHandle["listingId"])
     private val _uiState = MutableStateFlow<DetailUiState>(DetailUiState.Loading)
     val uiState = _uiState.asStateFlow()
-    private val _pickupInstructions = MutableStateFlow(PickupInstructionsUiState())
-    val pickupInstructions = _pickupInstructions.asStateFlow()
     private var pickupInstructionsRequest: Job? = null
     private var subscription: Job? = null
     private var observedUser: String? = null
@@ -55,18 +53,25 @@ class DetailViewModel @Inject constructor(
 
     fun loadPickupInstructions(userId: String?) {
         pickupInstructionsRequest?.cancel()
-        _pickupInstructions.value = PickupInstructionsUiState(userId)
-        if (userId == null || userId != authRepository.currentUserId) return
+        if (_uiState.value !is DetailUiState.Success) return
+        val seeker = userId?.takeIf { it == authRepository.currentUserId }
+        updateSuccess { it.copy(pickupInstructions = seeker?.let { uid -> PickupInstructionsUiState(uid) }) }
+        if (seeker == null) return
         pickupInstructionsRequest = viewModelScope.launch {
             val result = try {
-                PickupInstructionsUiState(userId, listingRepository.getPickupInstructions(listingId))
+                PickupInstructionsUiState(seeker, listingRepository.getPickupInstructions(listingId))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Could not load pickup instructions for $listingId", e)
-                PickupInstructionsUiState(userId, loadFailed = true)
+                PickupInstructionsUiState(seeker, loadFailed = true)
             }
-            if (userId == authRepository.currentUserId) _pickupInstructions.value = result
+            if (seeker == authRepository.currentUserId) {
+                updateSuccess { state ->
+                    if (state.pickupInstructions?.userId == seeker) state.copy(pickupInstructions = result)
+                    else state
+                }
+            }
         }
     }
 
@@ -114,6 +119,7 @@ class DetailViewModel @Inject constructor(
 
     private fun observeListing() {
         subscription?.cancel()
+        pickupInstructionsRequest?.cancel()
         observedUser = authRepository.currentUserId
         val uid = observedUser
         subscription = viewModelScope.launch {

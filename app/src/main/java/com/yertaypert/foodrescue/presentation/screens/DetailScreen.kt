@@ -239,13 +239,14 @@ private fun DetailContent(
                     }
                 }
                 ListingPickupInfo(state, access, onOpenInMaps)
-                if (state.pickupInstructions != null || state.pickupInstructionsError) {
+                val instructions = state.pickupInstructions
+                if (instructions != null && (instructions.text != null || instructions.loadFailed)) {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text("Pickup instructions", style = type.titleMedium)
-                        state.pickupInstructions?.let {
+                        instructions.text?.let {
                             Text(it, style = type.bodyMedium, color = colors.onSurfaceVariant)
                         }
-                        if (state.pickupInstructionsError) {
+                        if (instructions.loadFailed) {
                             Text("Could not load pickup instructions.", color = colors.error)
                             TextButton(onClick = onRetryInstructions) { Text("Try again") }
                         }
@@ -325,21 +326,21 @@ fun DetailRoute(
         val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
         if (permission != PackageManager.PERMISSION_GRANTED) {
             feedViewModel.onLocationPermissionDenied()
-        } else if (feedViewModel.location.value.deviceFix == null) {
+        } else if (feedViewModel.uiState.value.location.deviceFix == null) {
             feedViewModel.onLocationPermissionGranted()
         }
     }
-    val location by feedViewModel.location.collectAsStateWithLifecycle()
+    val feedState by feedViewModel.uiState.collectAsStateWithLifecycle()
     val detailState by viewModel.uiState.collectAsStateWithLifecycle()
-    val pickupInstructions by viewModel.pickupInstructions.collectAsStateWithLifecycle()
     val seekerId = userId.takeIf { access == AccountAccess.Regular && detailState is DetailUiState.Success }
-    LaunchedEffect(seekerId) { viewModel.loadPickupInstructions(seekerId) }
-    val seekerInstructions = pickupInstructions.takeIf { seekerId != null && it.userId == seekerId }
+    val instructions = (detailState as? DetailUiState.Success)?.pickupInstructions
+    LaunchedEffect(seekerId, instructions?.userId) {
+        if (instructions?.userId != seekerId) viewModel.loadPickupInstructions(seekerId)
+    }
     val uiState = when (val state = detailState) {
         is DetailUiState.Success -> state.copy(
-            listing = state.listing.copy(distanceKm = state.listing.distanceFrom(location.activeLocation)),
-            pickupInstructions = seekerInstructions?.text,
-            pickupInstructionsError = seekerInstructions?.loadFailed == true
+            listing = state.listing.copy(distanceKm = state.listing.distanceFrom(feedState.location.activeLocation)),
+            pickupInstructions = instructions?.takeIf { it.userId == seekerId }
         )
         else -> state
     }
@@ -413,7 +414,7 @@ private fun DetailScreenPreview() {
     DetailPreviewContent(
         DetailUiState.Success(
             listing = SampleData.listings.first().copy(publicPickupAddress = "82 Abay Avenue, Almaty"),
-            pickupInstructions = "Ask at the counter."
+            pickupInstructions = PickupInstructionsUiState("preview", "Ask at the counter.")
         )
     )
 }

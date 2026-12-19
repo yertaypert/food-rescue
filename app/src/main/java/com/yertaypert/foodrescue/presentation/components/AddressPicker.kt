@@ -58,7 +58,8 @@ internal fun AddressPicker(
         onDispose { if (activity?.isChangingConfigurations != true) viewModel.close() }
     }
     if (!initialized) return
-    val draft by viewModel.state.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val draft = uiState.draft
     var searching by rememberSaveable { mutableStateOf(false) }
     var expanded by rememberSaveable { mutableStateOf(false) }
     var label by rememberSaveable { mutableStateOf(existing?.label.orEmpty()) }
@@ -159,7 +160,7 @@ internal fun AddressPicker(
                         )
                     }
                 }
-                if (searching) AddressSearchOverlay(viewModel, onBack = ::back) { match ->
+                if (searching) AddressSearchOverlay(viewModel, uiState.results, onBack = ::back) { match ->
                     viewModel.select(match)
                     searching = false
                     expanded = false

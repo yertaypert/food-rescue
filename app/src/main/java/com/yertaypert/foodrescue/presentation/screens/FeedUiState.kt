@@ -7,16 +7,22 @@ import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.LocationData
 
-sealed interface FeedUiState {
-    data object Loading : FeedUiState
+data class FeedUiState(
+    val content: FeedContent = FeedContent.Loading,
+    val location: FeedLocationUiState = FeedLocationUiState(),
+    val searchQuery: String = "",
+    val selectedCategory: Category? = null
+)
+
+sealed interface FeedContent {
+    data object Loading : FeedContent
 
     data class Success(
-        val listings: List<Listing>,                  // already filtered
-        val endingSoon: List<Listing>,                // already sorted
-        val selectedCategory: Category?
-    ) : FeedUiState
+        val listings: List<Listing>,
+        val endingSoon: List<Listing>
+    ) : FeedContent
 
-    data class Error(val message: String) : FeedUiState
+    data class Error(val message: String) : FeedContent
 }
 
 enum class DeviceLocationStatus { Pending, Ready, Denied, ServicesOff, NoFix }
@@ -48,7 +54,7 @@ internal fun availableAlmatyFeed(
     selectedCategory: Category?,
     searchQuery: String = "",
     distanceTo: (Listing) -> Double?
-): FeedUiState.Success {
+): FeedContent.Success {
     val query = searchQuery.trim()
     val byDeadline = listings.filter {
         isAlmatyCity(it.area) && it.isAvailable(now) &&
@@ -57,9 +63,8 @@ internal fun availableAlmatyFeed(
                 it.giverName.contains(query, ignoreCase = true))
     }.map { it.atTime(now).copy(distanceKm = distanceTo(it)) }
         .sortedBy { it.pickupEndMillis }
-    return FeedUiState.Success(
+    return FeedContent.Success(
         listings = byDeadline.sortedBy { it.distanceKm ?: Double.MAX_VALUE },
-        endingSoon = if (query.isEmpty()) byDeadline.take(5) else emptyList(),
-        selectedCategory = selectedCategory
+        endingSoon = if (query.isEmpty()) byDeadline.take(5) else emptyList()
     )
 }

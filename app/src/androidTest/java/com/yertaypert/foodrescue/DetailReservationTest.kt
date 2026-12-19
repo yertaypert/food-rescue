@@ -23,12 +23,14 @@ class DetailReservationTest {
     private val listing = MutableStateFlow(original)
     private val reservations = MutableStateFlow(emptyList<Reservation>())
     private var result = CompletableDeferred<String>()
+    private var instructions = CompletableDeferred<String?>()
     private var writes = 0
     private var events = 0
     private lateinit var model: DetailViewModel
     private val state get() = model.uiState.value as DetailUiState.Success
 
     private val repository = object : ListingRepository by UnusedListingRepository {
+        override suspend fun getPickupInstructions(listingId: String) = instructions.await()
         override fun observeListing(id: String) = listing
         override fun observeReservations() = reservations
         override suspend fun reserve(listingId: String): String {
@@ -37,7 +39,7 @@ class DetailReservationTest {
         }
     }
     private val auth = object : AuthRepository {
-        override val currentUserId = "seeker"
+        override var currentUserId: String? = "seeker"
         override val currentUserEmail = null
         override fun observeUserId() = flowOf(currentUserId)
         override suspend fun signUp(email: String, password: String, displayName: String) = error("unused")
@@ -89,6 +91,45 @@ class DetailReservationTest {
         assertEquals("new", state.reservationId)
         listing.value = original
         compose.waitUntil(5000) { state.canReserve && !state.isClaimed }
+    }
+
+    @Test fun instructionRetryPreservesReservationAndIsolatesAccounts() {
+        start()
+        compose.runOnIdle {
+            model.loadPickupInstructions("seeker")
+            instructions.completeExceptionally(IllegalStateException("offline"))
+        }
+        compose.waitUntil(5000) { state.pickupInstructions?.loadFailed == true }
+        compose.runOnIdle {
+            instructions = CompletableDeferred()
+            model.loadPickupInstructions("seeker")
+            model.onClaimClick()
+            result.complete("new")
+        }
+        compose.waitUntil(5000) { state.reservationId == "new" }
+        instructions.complete("Side door")
+        compose.waitUntil(5000) { state.pickupInstructions?.text == "Side door" }
+        listing.value = original.copy(title = "Updated")
+        compose.waitUntil(5000) { state.listing.title == "Updated" }
+        compose.runOnIdle {
+            assertEquals("new", state.reservationId)
+            assertEquals("Side door", state.pickupInstructions?.text)
+            instructions = CompletableDeferred()
+            model.loadPickupInstructions("seeker")
+            auth.currentUserId = "another"
+            instructions.complete("Old account")
+        }
+        compose.runOnIdle {
+            assertNull(state.pickupInstructions?.text)
+            instructions = CompletableDeferred("Front desk")
+            model.loadPickupInstructions("another")
+        }
+        compose.waitUntil(5000) { state.pickupInstructions?.text == "Front desk" }
+        compose.runOnIdle {
+            assertEquals("another", state.pickupInstructions?.userId)
+            model.loadPickupInstructions(null)
+            assertNull(state.pickupInstructions)
+        }
     }
 
     @Test fun onlyMatchingActiveReservationRestoresConfirmation() {

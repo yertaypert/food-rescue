@@ -83,18 +83,18 @@ fun FeedScreen(
     onListingClick: (String) -> Unit,
     onProfileClick: () -> Unit,
     unreadCount: Int?,
-    searchQuery: String,
     onSearchQueryChange: (String) -> Unit,
     onClearFilters: () -> Unit,
     modifier: Modifier = Modifier,
     onNotificationsClick: () -> Unit = {},
-    location: FeedLocationUiState = FeedLocationUiState(),
     onLocationClick: () -> Unit = {},
     onUseDeviceLocation: () -> Unit = {},
     onLocationServicesClick: () -> Unit = {}
 ) {
+    val searchQuery = uiState.searchQuery
     val searching = searchQuery.isNotBlank()
-    val selectedCategory = (uiState as? FeedUiState.Success)?.selectedCategory
+    val selectedCategory = uiState.selectedCategory
+    val location = uiState.location
 
     Scaffold(
         modifier = modifier,
@@ -181,10 +181,10 @@ fun FeedScreen(
                 }
             }
 
-            when (val state = uiState) {
-                FeedUiState.Loading -> item(key = "feed_loading") { Column(Modifier.animateItem()) { FeedSkeleton(searching) } }
-                is FeedUiState.Error -> item { ErrorState(state.message, onRetry) }
-                is FeedUiState.Success -> if (state.listings.isEmpty()) {
+            when (val state = uiState.content) {
+                FeedContent.Loading -> item(key = "feed_loading") { Column(Modifier.animateItem()) { FeedSkeleton(searching) } }
+                is FeedContent.Error -> item { ErrorState(state.message, onRetry) }
+                is FeedContent.Success -> if (state.listings.isEmpty()) {
                     item {
                         FeedEmpty(searchQuery.trim(), selectedCategory, onClearFilters, onRetry)
                     }
@@ -225,8 +225,7 @@ fun FeedRoute(
 ) {
     TrackScreenView("feed")
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
-    val location by viewModel.location.collectAsStateWithLifecycle()
+    val location = uiState.location
     val context = LocalContext.current
     val activity = context as? ComponentActivity
     val locationPermission = Manifest.permission.ACCESS_COARSE_LOCATION
@@ -288,7 +287,6 @@ fun FeedRoute(
     key(accountId) {
         FeedScreen(
             uiState = uiState,
-            searchQuery = searchQuery,
             onSearchQueryChange = viewModel::onSearchQueryChange,
             onClearFilters = viewModel::clearFilters,
             onCategorySelected = viewModel::onCategorySelected,
@@ -297,7 +295,6 @@ fun FeedRoute(
             onProfileClick = onProfileClick,
             unreadCount = unreadCount,
             onNotificationsClick = onNotificationsClick,
-            location = location,
             onLocationClick = { showLocationPicker = true },
             onUseDeviceLocation = ::useDeviceLocation,
             onLocationServicesClick = { openLocationSettings() }
@@ -410,46 +407,45 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
     }
 }
 
-private fun previewScreenState(state: FeedUiState, query: String = ""): @Composable () -> Unit = {
+private fun previewScreenState(state: FeedContent, query: String = ""): @Composable () -> Unit = {
     FoodRescueTheme {
         FeedScreen(
-            uiState = state, onCategorySelected = {}, onRetry = {}, onListingClick = {},
-            onProfileClick = {}, unreadCount = 3, searchQuery = query,
+            uiState = FeedUiState(content = state, searchQuery = query),
+            onCategorySelected = {}, onRetry = {}, onListingClick = {},
+            onProfileClick = {}, unreadCount = 3,
             onSearchQueryChange = {}, onClearFilters = {}
         )
     }
 }
 
 @PreviewLightDark @Composable
-private fun FeedLoadingPreview() = previewScreenState(FeedUiState.Loading)()
+private fun FeedLoadingPreview() = previewScreenState(FeedContent.Loading)()
 
 @PreviewLightDark @Composable
 private fun FeedContentPreview() {
     val l = SampleData.listings
     previewScreenState(
-        FeedUiState.Success(
+        FeedContent.Success(
             listings = l,
-            endingSoon = l.sortedBy { it.minutesLeft }.take(5),
-            selectedCategory = null
+            endingSoon = l.sortedBy { it.minutesLeft }.take(5)
         )
     )()
 }
 
 @PreviewLightDark @Composable
 private fun FeedEmptyPreview() = previewScreenState(
-    FeedUiState.Success(
+    FeedContent.Success(
         listings = emptyList(),
-        endingSoon = emptyList(),
-        selectedCategory = null
+        endingSoon = emptyList()
     )
 )()
 
 @PreviewLightDark @Composable
 private fun FeedErrorPreview() =
-    previewScreenState(FeedUiState.Error("Could not load listings"))()
+    previewScreenState(FeedContent.Error("Could not load listings"))()
 
 @PreviewLightDark @Composable
 private fun FeedSearchPreview() = previewScreenState(
-    FeedUiState.Success(listOf(SampleData.listings.first()), emptyList(), null),
+    FeedContent.Success(listOf(SampleData.listings.first()), emptyList()),
     query = "Golden"
 )()

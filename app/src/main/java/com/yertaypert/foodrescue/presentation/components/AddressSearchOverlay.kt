@@ -21,19 +21,18 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.withLink
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.location.AddressMatch
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 
 @Composable
 internal fun AddressSearchOverlay(
     model: AddressPickerViewModel,
+    results: AddressResults,
     onBack: () -> Unit,
     onSelect: (AddressMatch) -> Unit
 ) {
     var query by rememberSaveable { mutableStateOf("") }
     var manual by rememberSaveable { mutableStateOf(false) }
-    val results by model.suggestions.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(Unit) { focus.requestFocus() }

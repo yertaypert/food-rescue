@@ -21,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import java.util.UUID
@@ -34,18 +35,13 @@ class FeedViewModel @Inject constructor(
     private val locationPreferences: FeedLocationPreferences
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow<FeedUiState>(FeedUiState.Loading)
+    private val _uiState = MutableStateFlow(
+        FeedUiState(location = FeedLocationUiState(locationPreferences.read()))
+    )
     val uiState: StateFlow<FeedUiState> = _uiState.asStateFlow()
-
-    private val _location = MutableStateFlow(FeedLocationUiState(locationPreferences.read()))
-    val location: StateFlow<FeedLocationUiState> = _location.asStateFlow()
-
-    private val _searchQuery = MutableStateFlow("")
-    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
     private var allListings: List<Listing> = emptyList()
     private var accountId: String? = null
-    private var selectedCategory: Category? = null
     private var locationRequest: Job? = null
     private var listingSubscription: Job? = null
 
@@ -64,44 +60,50 @@ class FeedViewModel @Inject constructor(
     }
 
     fun clearFilters() {
-        selectedCategory = null
-        onSearchQueryChange("")
+        refreshAvailableListings { it.copy(selectedCategory = null, searchQuery = "") }
     }
 
     fun onSearchQueryChange(query: String) {
-        _searchQuery.value = query
-        refreshAvailableListings()
+        refreshAvailableListings { it.copy(searchQuery = query) }
     }
 
     fun onCategorySelected(category: Category) {
-        selectedCategory = if (selectedCategory == category) null else category
-        refreshAvailableListings()
+        refreshAvailableListings { state ->
+            state.copy(selectedCategory = if (state.selectedCategory == category) null else category)
+        }
     }
 
     fun onRetry() = loadListings()
 
     fun onResume() {
-        if (_uiState.value is FeedUiState.Error) loadListings()
+        if (_uiState.value.content is FeedContent.Error) loadListings()
         refreshAvailableListings()
     }
 
-    private fun refreshAvailableListings() {
-        if (_uiState.value is FeedUiState.Success) _uiState.value = successState()
+    private fun refreshAvailableListings(transform: (FeedUiState) -> FeedUiState = { it }) {
+        _uiState.update { current ->
+            val state = transform(current)
+            if (state.content is FeedContent.Success) state.withListings() else state
+        }
+    }
+
+    private fun updateLocation(transform: (FeedLocationUiState) -> FeedLocationUiState) {
+        refreshAvailableListings { it.copy(location = transform(it.location)) }
     }
 
     fun selectLocationMode(mode: FeedLocationMode) {
-        val preference = _location.value.preference
+        val preference = _uiState.value.location.preference
         if (mode == FeedLocationMode.SavedAddress && preference.savedAddress == null) return
         if (mode == preference.mode) return
         updateLocationPreference(preference.copy(mode = mode))
     }
 
     fun onLocationPermissionGranted() {
-        if (_location.value.preference.mode != FeedLocationMode.Current ||
+        if (_uiState.value.location.preference.mode != FeedLocationMode.Current ||
             locationRequest?.isActive == true
         ) return
-        if (_location.value.deviceFix == null) {
-            _location.value = _location.value.copy(deviceStatus = DeviceLocationStatus.Pending)
+        if (_uiState.value.location.deviceFix == null) {
+            updateLocation { it.copy(deviceStatus = DeviceLocationStatus.Pending) }
         }
         locationRequest = viewModelScope.launch {
             val outcome = try {
@@ -116,32 +118,26 @@ class FeedViewModel @Inject constructor(
                 LocationOutcome.ServicesOff -> DeviceLocationStatus.ServicesOff
                 LocationOutcome.NoFix -> DeviceLocationStatus.NoFix
             }
-            _location.value = _location.value.copy(
-                deviceStatus = status,
-                deviceFix = (outcome as? LocationOutcome.Success)?.data
-            )
-            refreshAvailableListings()
+            updateLocation {
+                it.copy(deviceStatus = status, deviceFix = (outcome as? LocationOutcome.Success)?.data)
+            }
         }
     }
 
     fun onLocationPermissionDenied() {
-        if (_location.value.preference.mode != FeedLocationMode.Current) return
+        if (_uiState.value.location.preference.mode != FeedLocationMode.Current) return
         locationRequest?.cancel()
-        _location.value = _location.value.copy(
-            deviceStatus = DeviceLocationStatus.Denied,
-            deviceFix = null
-        )
-        refreshAvailableListings()
+        updateLocation { it.copy(deviceStatus = DeviceLocationStatus.Denied, deviceFix = null) }
     }
 
     fun selectSavedAddress(id: String) {
-        val preference = _location.value.preference
+        val preference = _uiState.value.location.preference
         if (preference.addresses.none { it.id == id }) return
         updateLocationPreference(preference.copy(mode = FeedLocationMode.SavedAddress, selectedId = id))
     }
 
     fun saveAddress(existingId: String?, location: LocationData, label: String) {
-        val preference = _location.value.preference
+        val preference = _uiState.value.location.preference
         val item = SavedAddress(existingId ?: UUID.randomUUID().toString(), location, label)
         val addresses = if (existingId == null) preference.addresses + item
             else preference.addresses.map { if (it.id == existingId) item else it }
@@ -151,7 +147,7 @@ class FeedViewModel @Inject constructor(
     }
 
     fun removeSavedAddress(id: String) {
-        val preference = _location.value.preference
+        val preference = _uiState.value.location.preference
         val isSelected = preference.selectedId == id
         updateLocationPreference(preference.copy(addresses = preference.addresses.filterNot { it.id == id },
             selectedId = preference.selectedId.takeUnless { isSelected },
@@ -160,43 +156,42 @@ class FeedViewModel @Inject constructor(
     }
 
     private fun updateLocationPreference(preference: FeedLocationPreference) {
-        val state = _location.value
-        _location.value = if (state.preference.mode == preference.mode) {
-            state.copy(preference = preference)
-        } else {
-            locationRequest?.cancel()
-            FeedLocationUiState(preference)
+        if (_uiState.value.location.preference.mode != preference.mode) locationRequest?.cancel()
+        updateLocation {
+            if (it.preference.mode == preference.mode) it.copy(preference = preference)
+            else FeedLocationUiState(preference)
         }
         locationPreferences.save(preference)
-        refreshAvailableListings()
     }
 
     private fun loadListings() {
         listingSubscription?.cancel()
         listingSubscription = viewModelScope.launch {
-            _uiState.value = FeedUiState.Loading
+            _uiState.update { it.copy(content = FeedContent.Loading) }
             try {
                 listingRepository.observeListings().collect { listings ->
                     allListings = listings
-                    _uiState.value = successState()
+                    _uiState.update { it.withListings() }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Could not load listings", e)
-                _uiState.value = FeedUiState.Error("Could not load listings. Check your connection and try again.")
+                val error = FeedContent.Error("Could not load listings. Check your connection and try again.")
+                _uiState.update { it.copy(content = error) }
             }
         }
     }
 
-    private fun successState(): FeedUiState.Success {
-        val origin = _location.value.activeLocation
-        return availableAlmatyFeed(
+    private fun FeedUiState.withListings(): FeedUiState {
+        val origin = location.activeLocation
+        val results = availableAlmatyFeed(
             listings = allListings,
             now = System.currentTimeMillis(),
             selectedCategory = selectedCategory,
-            searchQuery = _searchQuery.value
+            searchQuery = searchQuery
         ) { it.distanceFrom(origin) }
+        return copy(content = results)
     }
 
     override fun onCleared() {

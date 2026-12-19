@@ -23,9 +23,9 @@ class InboxScreenTest {
         compose.setContent {
             FoodRescueTheme {
                 FeedScreen(
-                    uiState = FeedUiState.Loading, onCategorySelected = {}, onRetry = {},
+                    uiState = FeedUiState(), onCategorySelected = {}, onRetry = {},
                     onListingClick = {}, onProfileClick = {}, unreadCount = count.value,
-                    searchQuery = "", onSearchQueryChange = {}, onClearFilters = {}
+                    onSearchQueryChange = {}, onClearFilters = {}
                 )
             }
         }

@@ -94,27 +94,27 @@ class AddressPickerTest {
             model.open("business", null, true)
             model.select(AddressMatch(point, "Abay", null))
         }
-        compose.waitUntil(5000) { model.state.value.resolved }
+        compose.waitUntil(5000) { model.uiState.value.draft.resolved }
         compose.runOnIdle {
-            assertFalse(model.state.value.canSave(true))
+            assertFalse(model.uiState.value.draft.canSave(true))
             model.editAddress("Abay")
-            assertFalse(model.state.value.canSave(true))
+            assertFalse(model.uiState.value.draft.canSave(true))
             model.editAddress("Abay 82")
-            assertTrue(model.state.value.canSave(true))
+            assertTrue(model.uiState.value.draft.canSave(true))
             model.permissionDenied()
-            assertNotNull(model.state.value.locationError)
+            assertNotNull(model.uiState.value.draft.locationError)
             for (failure in listOf(LocationOutcome.ServicesOff, LocationOutcome.NoFix)) {
                 outcome = failure
                 model.locate()
-                assertNotNull(model.state.value.locationError)
-                assertEquals("Abay 82", model.state.value.address)
+                assertNotNull(model.uiState.value.draft.locationError)
+                assertEquals("Abay 82", model.uiState.value.draft.address)
             }
             model.moving()
-            assertFalse(model.state.value.canSave(true))
-            model.settled(model.state.value.position.copy(latitude = 43.24))
+            assertFalse(model.uiState.value.draft.canSave(true))
+            model.settled(model.uiState.value.draft.position.copy(latitude = 43.24))
         }
-        compose.waitUntil(5000) { model.state.value.resolved }
-        assertEquals(43.24, model.state.value.location().latitude, 0.0)
+        compose.waitUntil(5000) { model.uiState.value.draft.resolved }
+        assertEquals(43.24, model.uiState.value.draft.location().latitude, 0.0)
     }
 
     @Test fun mapDragUsesCameraCoordinatesInsteadOfProviderCenter() {
@@ -147,15 +147,15 @@ class AddressPickerTest {
         }
         try {
             compose.waitUntil(8000) {
-                val draft = model.state.value
+                val draft = model.uiState.value.draft
                 draft.canSave(false) && draft.position.longitude != point.longitude
             }
         } catch (failure: ComposeTimeoutException) {
-            throw AssertionError("Map did not settle after drag at $bounds: ${model.state.value}", failure)
+            throw AssertionError("Map did not settle after drag at $bounds: ${model.uiState.value.draft}", failure)
         }
         compose.onNodeWithText("Confirm address").performClick()
         compose.runOnIdle {
-            assertEquals(model.state.value.location(), saved)
+            assertEquals(model.uiState.value.draft.location(), saved)
             assertNotEquals(point.longitude, saved?.longitude)
         }
     }
@@ -171,18 +171,18 @@ class AddressPickerTest {
         compose.runOnIdle {
             model.open("picker", null, false)
             model.moving()
-            model.settled(model.state.value.position.copy(zoom = 16.0))
+            model.settled(model.uiState.value.draft.position.copy(zoom = 16.0))
         }
-        compose.waitUntil(5000) { model.state.value.pinError != null }
+        compose.waitUntil(5000) { model.uiState.value.draft.pinError != null }
         compose.runOnIdle {
-            assertFalse(model.state.value.canSave(false))
+            assertFalse(model.uiState.value.draft.canSave(false))
             model.lookup("Abay 82", manual = true)
-            model.select(model.suggestions.value.matches.single())
+            model.select(model.uiState.value.results.matches.single())
             model.editAddress("Abay 82A")
             model.open("picker", null, false)
-            assertEquals(point.copy(displayName = "Abay 82A"), model.state.value.location())
+            assertEquals(point.copy(displayName = "Abay 82A"), model.uiState.value.draft.location())
             model.open("next", null, false)
-            assertFalse(model.state.value.canSave(false))
+            assertFalse(model.uiState.value.draft.canSave(false))
         }
     }
 
@@ -192,11 +192,11 @@ class AddressPickerTest {
             model.open("new", null, false)
             outcome = LocationOutcome.Success(point.copy(latitude = 43.26))
             model.locate()
-            assertTrue(model.state.value.lookingUp)
+            assertTrue(model.uiState.value.draft.lookingUp)
             model.select(AddressMatch(point, "Abay", "82"))
-            assertTrue(model.state.value.canSave(false))
+            assertTrue(model.uiState.value.draft.canSave(false))
         }
-        compose.runOnIdle { assertEquals(point, model.state.value.location()) }
+        compose.runOnIdle { assertEquals(point, model.uiState.value.draft.location()) }
     }
 
     private fun waitForMap() {

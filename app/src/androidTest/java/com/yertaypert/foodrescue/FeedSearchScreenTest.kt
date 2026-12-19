@@ -15,7 +15,10 @@ import com.yertaypert.foodrescue.domain.model.*
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.presentation.screens.*
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 
@@ -25,6 +28,7 @@ class FeedSearchScreenTest {
     private val pastries = SampleData.listings[0].copy(area = "Almaty")
     private val lunch = SampleData.listings[1].copy(area = "Almaty")
     private val listings = MutableStateFlow(listOf(pastries, lunch))
+    private val home = LocationData(43.24, 76.94, "Abay 82")
     private lateinit var model: FeedViewModel
 
     private fun show(dark: Boolean = false): StateRestorationTester {
@@ -38,7 +42,6 @@ class FeedSearchScreenTest {
         val feed = viewModel<FeedViewModel> { FeedViewModel(repository, location, preferences) }
         model = feed
         val state by feed.uiState.collectAsState()
-        val query by feed.searchQuery.collectAsState()
         var detail by remember { mutableStateOf<Listing?>(null) }
         val selected = detail
         FoodRescueTheme(darkTheme = dark) {
@@ -52,7 +55,7 @@ class FeedSearchScreenTest {
                 FeedScreen(
                     uiState = state, onCategorySelected = feed::onCategorySelected,
                     onRetry = {}, onListingClick = { id -> detail = listings.value.first { it.id == id } }, onProfileClick = {},
-                    unreadCount = null, searchQuery = query,
+                    unreadCount = null,
                     onSearchQueryChange = feed::onSearchQueryChange, onClearFilters = feed::clearFilters
                 )
             }
@@ -61,6 +64,7 @@ class FeedSearchScreenTest {
 
     @Test fun typingAndImeSearchSurviveDetailAndStateRestoration() {
         val restoration = show()
+        compose.runOnIdle { model.saveAddress(null, home, "Home") }
         compose.onNodeWithText("Ending soon").assertIsDisplayed()
         val field = compose.onNode(hasSetTextAction())
         field.performTextInput("gold")
@@ -71,6 +75,7 @@ class FeedSearchScreenTest {
         compose.onNodeWithText(pastries.title).performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         field.assertTextContains("gold")
+        compose.onNodeWithText("Home").assertIsDisplayed()
         restoration.emulateSavedInstanceStateRestore()
         field.assertTextContains("gold")
         compose.onNodeWithText("Search results (1)").assertIsDisplayed()
@@ -82,6 +87,7 @@ class FeedSearchScreenTest {
 
     @Test fun rotationRetainsSearchAndCategory() {
         show()
+        compose.runOnIdle { model.saveAddress(null, home, "Home") }
         compose.onNodeWithText("Bakery").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("lunch")
         compose.onNode(hasSetTextAction()).performImeAction()
@@ -96,6 +102,7 @@ class FeedSearchScreenTest {
         compose.activityRule.scenario.onActivity { activity ->
             activity.setContent { TestFeed(dark = false) }
         }
+        compose.onNodeWithText("Home").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).assertTextContains("lunch")
         compose.onNodeWithText("Clear filters").performScrollTo().assertIsDisplayed()
     }
@@ -151,19 +158,65 @@ class FeedSearchScreenTest {
         compose.onAllNodesWithText(lunch.title)[0].assertIsDisplayed()
     }
 
+    @Test fun filtersAndLocationSurviveFailureAndRetryUntilAccountChanges() {
+        val first = CompletableDeferred<Unit>()
+        val retry = CompletableDeferred<Unit>()
+        var attempts = 0
+        val source = object : ListingRepository by UnusedListingRepository {
+            override fun observeListings() = flow {
+                if (++attempts == 1) first.await() else retry.await()
+                emit(listOf(pastries.copy(latitude = home.latitude, longitude = home.longitude), lunch))
+            }
+        }
+        compose.setContent {
+            model = viewModel<FeedViewModel> { FeedViewModel(source, location, preferences) }
+        }
+        compose.runOnIdle {
+            model.onCategorySelected(Category.Bakery)
+            model.onSearchQueryChange("gold")
+            model.saveAddress(null, home, "Home")
+            assertEquals(FeedContent.Loading, model.uiState.value.content)
+            first.completeExceptionally(IllegalStateException("offline"))
+        }
+        compose.waitUntil(5000) { model.uiState.value.content is FeedContent.Error }
+        compose.runOnIdle {
+            model.onRetry()
+            val loading = model.uiState.value
+            assertEquals(FeedContent.Loading, loading.content)
+            assertEquals("gold", loading.searchQuery)
+            assertEquals(Category.Bakery, loading.selectedCategory)
+            assertEquals(home, loading.location.activeLocation)
+            retry.complete(Unit)
+        }
+        compose.waitUntil(5000) { model.uiState.value.content is FeedContent.Success }
+        compose.runOnIdle {
+            fun results() = model.uiState.value.content as FeedContent.Success
+            assertEquals(0.0, results().listings.single().distanceKm!!, 0.001)
+            assertTrue(results().endingSoon.isEmpty())
+            model.selectLocationMode(FeedLocationMode.AllAlmaty)
+            assertNull(results().listings.single().distanceKm)
+            model.selectLocationMode(FeedLocationMode.SavedAddress)
+            model.onAccountChanged("another-user")
+            assertEquals("", model.uiState.value.searchQuery)
+            assertNull(model.uiState.value.selectedCategory)
+            assertEquals(home, model.uiState.value.location.activeLocation)
+            assertEquals(2, results().listings.size)
+        }
+    }
+
     @Test fun skeletonIsReplacedByRefreshAction() {
-        var state by mutableStateOf<FeedUiState>(FeedUiState.Loading)
+        var state by mutableStateOf<FeedUiState>(FeedUiState())
         var refreshed = false
         compose.setContent {
             FoodRescueTheme {
                 FeedScreen(state, onCategorySelected = {}, onRetry = { refreshed = true },
                     onListingClick = {}, onProfileClick = {}, unreadCount = null,
-                    searchQuery = "", onSearchQueryChange = {}, onClearFilters = {})
+                    onSearchQueryChange = {}, onClearFilters = {})
             }
         }
         val skeleton = compose.onNodeWithContentDescription("Loading listings")
         skeleton.assertIsDisplayed()
-        compose.runOnIdle { state = FeedUiState.Success(emptyList(), emptyList(), null) }
+        compose.runOnIdle { state = FeedUiState(FeedContent.Success(emptyList(), emptyList())) }
         skeleton.assertDoesNotExist()
         compose.onNodeWithText("Refresh").performClick()
         compose.runOnIdle { check(refreshed) }
@@ -174,7 +227,7 @@ class FeedSearchScreenTest {
     }
     private val preferences = object : FeedLocationPreferences {
         override fun read() = FeedLocationPreference()
-        override fun save(preference: FeedLocationPreference) = error("Unexpected location write")
+        override fun save(preference: FeedLocationPreference) = Unit
     }
     private val repository = object : ListingRepository by UnusedListingRepository {
         override fun observeListings() = listings

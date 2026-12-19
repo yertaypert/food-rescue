@@ -15,8 +15,7 @@ sealed interface DetailUiState {
         val canReserve: Boolean = true,
         val claimError: String? = null,
         val pickupWindowLabel: String = listing.pickupWindow,
-        val pickupInstructions: String? = null,
-        val pickupInstructionsError: Boolean = false
+        val pickupInstructions: PickupInstructionsUiState? = null
     ) : DetailUiState {
         val isClaimed: Boolean get() = reservationId != null
     }
@@ -25,7 +24,7 @@ sealed interface DetailUiState {
 }
 
 data class PickupInstructionsUiState(
-    val userId: String? = null,
+    val userId: String,
     val text: String? = null,
     val loadFailed: Boolean = false
 )
