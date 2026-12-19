@@ -2,7 +2,7 @@ package com.yertaypert.foodrescue.domain
 
 import com.google.gson.Gson
 import com.yertaypert.foodrescue.data.location.AlmatyStreets
-import com.yertaypert.foodrescue.data.location.PhotonAddressSearch
+import com.yertaypert.foodrescue.data.remote.PhotonApi
 import com.yertaypert.foodrescue.domain.location.AddressMatch
 import com.yertaypert.foodrescue.domain.location.Street
 import com.yertaypert.foodrescue.domain.location.StreetDictionary
@@ -17,7 +17,7 @@ class AddressMatcherTest {
 
     private fun saved(name: String): List<AddressMatch> =
         requireNotNull(javaClass.getResourceAsStream("/photon/photon-$name.json")).bufferedReader().use {
-            Gson().fromJson(it, PhotonAddressSearch.Results::class.java).matches()
+            Gson().fromJson(it, PhotonApi.Results::class.java).matches()
         }
 
     private fun result(street: String, number: String?) =

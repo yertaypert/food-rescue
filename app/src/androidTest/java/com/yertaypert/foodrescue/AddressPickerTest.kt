@@ -13,6 +13,7 @@ import com.yertaypert.foodrescue.data.location.AlmatyStreets
 import com.yertaypert.foodrescue.data.location.AndroidAlmatyAddressLookup
 import com.yertaypert.foodrescue.data.location.GeoapifyAddressSearch
 import com.yertaypert.foodrescue.data.location.PhotonAddressSearch
+import com.yertaypert.foodrescue.di.NetworkModule
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
 import com.yertaypert.foodrescue.presentation.components.AddressPickerViewModel
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
@@ -33,8 +34,15 @@ class AddressPickerTest {
     private val database = Room.inMemoryDatabaseBuilder(
         InstrumentationRegistry.getInstrumentation().targetContext, AddressDatabase::class.java
     ).build()
-    private val search = GeoapifyAddressSearch(PhotonAddressSearch(), streets, manual,
-        AddressSuggestionCache(database.addresses()))
+    private fun addressSearch(lookup: AlmatyAddressLookup, db: AddressDatabase) = GeoapifyAddressSearch(
+        api = NetworkModule.provideGeoapifyApi(NetworkModule.provideGeoapifyRetrofit()),
+        photon = PhotonAddressSearch(NetworkModule.providePhotonApi(NetworkModule.providePhotonRetrofit())),
+        streets = streets,
+        androidLookup = lookup,
+        cache = AddressSuggestionCache(db.addresses())
+    )
+
+    private val search by lazy { addressSearch(manual, database) }
 
     @After fun closeDatabase() = database.close()
 
@@ -223,8 +231,7 @@ class AddressPickerTest {
                 override suspend fun suggest(query: String): List<AddressMatch> =
                     throw AddressLookupUnavailableException()
             }
-            val source = GeoapifyAddressSearch(PhotonAddressSearch(), streets, noFallback,
-                AddressSuggestionCache(disk.addresses()))
+            val source = addressSearch(noFallback, disk)
             val model = AddressPickerViewModel(source, manual, provider)
             compose.setContent {
                 FoodRescueTheme {
