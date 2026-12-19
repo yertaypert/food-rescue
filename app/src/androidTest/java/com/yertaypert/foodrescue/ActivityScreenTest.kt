@@ -19,6 +19,7 @@ import com.yertaypert.foodrescue.domain.model.*
 import com.yertaypert.foodrescue.presentation.screens.*
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
@@ -115,6 +116,12 @@ class ActivityScreenTest {
         compose.onNodeWithText("Keep reservation").performClick()
         compose.runOnIdle { assertEquals(0, cancellations) }
         compose.onNodeWithText("Cancel reservation").performClick()
+        val confirm = compose.onNodeWithText("Yes, cancel pickup").getUnclippedBoundsInRoot()
+        val keep = compose.onNodeWithText("Keep reservation").getUnclippedBoundsInRoot()
+        val dialog = compose.onNode(isDialog() and hasAnyDescendant(hasText("Yes, cancel pickup"))).getUnclippedBoundsInRoot()
+        assertTrue("Keep reservation sits below the destructive action", keep.top > confirm.bottom)
+        assertTrue("Cancel pickup is full width", confirm.right - confirm.left > (dialog.right - dialog.left) * 0.5f)
+        assertTrue("Keep reservation is full width", keep.right - keep.left > (dialog.right - dialog.left) * 0.5f)
         compose.onNodeWithText("Yes, cancel pickup").performClick()
         compose.runOnIdle {
             assertEquals(1, cancellations)
@@ -176,5 +183,14 @@ class ActivityScreenTest {
         compose.onNodeWithText("Browse food").assertIsDisplayed()
         compose.onNodeWithText("History").performClick()
         compose.onNodeWithText("No pickup history").assertIsDisplayed()
+    }
+
+    @Test fun cancellingDisablesCancelDialogButtons() {
+        show()
+        compose.onNodeWithText("Bread").performClick()
+        compose.onNodeWithText("Cancel reservation").performScrollTo().performClick()
+        compose.runOnIdle { state = state.copy(cancellingId = "r") }
+        compose.onNodeWithText("Cancelling…").assertIsNotEnabled()
+        compose.onNodeWithText("Keep reservation").assertIsNotEnabled()
     }
 }

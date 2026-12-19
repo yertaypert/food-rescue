@@ -5,13 +5,16 @@ import com.yertaypert.foodrescue.R
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.EventBusy
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.*
@@ -28,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.sp
 import com.yertaypert.foodrescue.domain.model.*
+import com.yertaypert.foodrescue.presentation.components.DestructiveDialogButtons
 import com.yertaypert.foodrescue.presentation.components.FoodRescueBottomSheet
 import com.yertaypert.foodrescue.presentation.components.PrimaryButton
 import com.yertaypert.foodrescue.presentation.components.SheetHeader
@@ -102,6 +106,13 @@ internal fun PickupDetailsSheet(
     if (confirming) {
         AlertDialog(
             onDismissRequest = { if (!cancelling) confirming = false },
+            icon = {
+                Box(Modifier.size(Spacing.lg * 2).background(colors.errorContainer, CircleShape),
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.EventBusy, contentDescription = null,
+                        tint = colors.onErrorContainer)
+                }
+            },
             title = { Text(stringResource(R.string.pickup_cancel_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
@@ -112,14 +123,16 @@ internal fun PickupDetailsSheet(
                 }
             },
             confirmButton = {
-                TextButton(onClick = onCancel, enabled = !cancelling) {
-                    Text(stringResource(if (cancelling) R.string.pickup_cancelling else R.string.pickup_cancel_confirm), color = colors.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirming = false }, enabled = !cancelling) {
-                    Text(stringResource(R.string.pickup_keep_reservation))
-                }
+                DestructiveDialogButtons(
+                    confirmLabel = stringResource(
+                        if (cancelling) R.string.pickup_cancelling else R.string.pickup_cancel_confirm
+                    ),
+                    confirmEnabled = !cancelling,
+                    cancelLabel = stringResource(R.string.pickup_keep_reservation),
+                    cancelEnabled = !cancelling,
+                    onConfirm = onCancel,
+                    onCancel = { confirming = false }
+                )
             }
         )
     }

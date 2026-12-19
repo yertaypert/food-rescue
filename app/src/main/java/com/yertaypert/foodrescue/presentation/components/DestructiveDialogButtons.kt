@@ -20,9 +20,12 @@ internal fun DestructiveDialogButtons(
     confirmLabel: String,
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
-    confirmEnabled: Boolean = true
+    confirmEnabled: Boolean = true,
+    cancelLabel: String? = null,
+    cancelEnabled: Boolean = true
 ) {
     val colors = MaterialTheme.colorScheme
+    val resolvedCancelLabel = cancelLabel ?: stringResource(R.string.common_cancel)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         FilledTonalButton(
             onClick = onConfirm,
@@ -37,9 +40,10 @@ internal fun DestructiveDialogButtons(
         ) { Text(confirmLabel, style = MaterialTheme.typography.titleMedium) }
         OutlinedButton(
             onClick = onCancel,
+            enabled = cancelEnabled,
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
             contentPadding = PaddingValues(Spacing.md)
-        ) { Text(stringResource(R.string.common_cancel), style = MaterialTheme.typography.titleMedium) }
+        ) { Text(resolvedCancelLabel, style = MaterialTheme.typography.titleMedium) }
     }
 }
