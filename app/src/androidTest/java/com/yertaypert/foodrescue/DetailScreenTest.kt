@@ -1,6 +1,7 @@
 package com.yertaypert.foodrescue
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -119,5 +120,23 @@ class DetailScreenTest {
         compose.onNodeWithText("History").assertIsSelected()
         compose.onNodeWithText("Expired").assertIsDisplayed()
         compose.onNodeWithContentDescription("Close pickup details").assertDoesNotExist()
+    }
+
+    @Test fun loadingErrorAndNotFoundStates() {
+        var retries = 0
+        val state = mutableStateOf<DetailUiState>(DetailUiState.Loading)
+        compose.setContent {
+            FoodRescueTheme {
+                DetailScreen(state.value, {}, {}, {}, { retries++ }, {}, {})
+            }
+        }
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        compose.runOnIdle { state.value = DetailUiState.Error(UiText.res(R.string.detail_load_error)) }
+        compose.onNodeWithText("Could not load this listing. Try again.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+        compose.runOnIdle { state.value = DetailUiState.NotFound }
+        compose.onNodeWithText("Listing not found").assertIsDisplayed()
+        compose.onNodeWithText("It may have been claimed or removed.").assertIsDisplayed()
     }
 }

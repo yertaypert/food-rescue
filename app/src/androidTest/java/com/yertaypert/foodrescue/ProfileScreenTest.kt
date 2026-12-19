@@ -1,6 +1,7 @@
 package com.yertaypert.foodrescue
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.platform.app.InstrumentationRegistry
@@ -8,6 +9,12 @@ import com.yertaypert.foodrescue.data.repository.LocalAppearanceRepository
 import com.yertaypert.foodrescue.domain.model.AccountType
 import com.yertaypert.foodrescue.domain.model.UserProfile
 import com.yertaypert.foodrescue.domain.repository.Appearance
+import com.yertaypert.foodrescue.domain.repository.AuthRepository
+import com.yertaypert.foodrescue.domain.repository.UserProfileRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
+
 import com.yertaypert.foodrescue.presentation.screens.*
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import org.junit.Assert.*
@@ -183,5 +190,20 @@ class ProfileScreenTest {
         } finally {
             repository.select(original)
         }
+    }
+
+    @Test fun profileLoadingErrorAndRetry() {
+        var retries = 0
+        val state = mutableStateOf(ProfileUiState(user.email, null, loading = true))
+        compose.setContent {
+            FoodRescueTheme {
+                ProfileScreen(state.value, {}, { retries++ }, {}, {}, {}, {}, {}, {})
+            }
+        }
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        compose.runOnIdle { state.value = state.value.copy(loading = false, profile = null) }
+        compose.onNodeWithText("Could not load your profile.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, retries)
     }
 }

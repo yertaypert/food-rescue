@@ -10,6 +10,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -36,6 +37,7 @@ class MyListingsScreenTest {
     private var editing: Listing? = null
     private var withdrawn: Listing? = null
     private var newListings = 0
+    private var retries = 0
 
     private fun show(large: Boolean = false): StateRestorationTester {
         val restoration = StateRestorationTester(compose)
@@ -43,7 +45,7 @@ class MyListingsScreenTest {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides if (large) Density(density.density, 1.6f) else density) {
                 FoodRescueTheme(darkTheme = large) {
-                    MyListingsScreen(state, {}, { newListings++ }, { editing = it }, {}, { withdrawn = it },
+                    MyListingsScreen(state, { retries++ }, { newListings++ }, { editing = it }, {}, { withdrawn = it },
                         { _, input ->
                             code = input
                             state = state.copy(pickupConfirmation = PickupConfirmationFeedback("r", UiText.Plain("Wrong code")))
@@ -284,5 +286,19 @@ class MyListingsScreenTest {
             draft.value = PhotoDraft(error = UiText.res(R.string.photo_read_error))
         }
         compose.onNodeWithText("Could not read this photo. Try a different image.").assertIsDisplayed()
+    }
+
+    @Test fun loadingLoadErrorAndEmptyStates() {
+        state = MyListingsUiState(loading = true)
+        show()
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(loading = false, loadError = true) }
+        compose.onNodeWithText("Could not load your listings.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+        compose.runOnIdle { state = state.copy(loadError = false, approved = true, listings = emptyList()) }
+        compose.onNodeWithText("No active listings").assertIsDisplayed()
+        compose.onNodeWithText("Past").performClick()
+        compose.onNodeWithText("No past listings").assertIsDisplayed()
     }
 }

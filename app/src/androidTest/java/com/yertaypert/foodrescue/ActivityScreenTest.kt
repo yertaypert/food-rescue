@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -32,6 +33,7 @@ class ActivityScreenTest {
         now = now, addresses = mapOf("r" to address), pickupCodes = mapOf("r" to PickupCodeState.Ready("042817"))))
     private var cancellations = 0
     private var loads = 0
+    private var retries = 0
 
     @Composable
     private fun TestActivity(large: Boolean = false) {
@@ -39,7 +41,7 @@ class ActivityScreenTest {
         CompositionLocalProvider(LocalDensity provides if (large) Density(density.density, 2f) else density) {
             FoodRescueTheme(darkTheme = large) {
                 Box(if (large) Modifier.width(280.dp) else Modifier) {
-                    ActivityScreen(state, {}, {},
+                    ActivityScreen(state, {}, { retries++ },
                         onRetryAddress = {
                             state = state.copy(addresses = mapOf(it.id to address), addressErrors = emptySet())
                         },
@@ -159,5 +161,20 @@ class ActivityScreenTest {
         val pin = LocationData(43.2, 76.9, "Pin")
         assertEquals("geo:43.2,76.9?q=43.2,76.9", pickupMapUri(address.copy(pin = pin)).toString())
         assertEquals("geo:0,0?q=82%20Abay%20Avenue%2C%20Almaty", pickupMapUri(address).toString())
+    }
+
+    @Test fun loadingLoadErrorAndEmptyTabs() {
+        state = ActivityUiState(loading = true)
+        show()
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        compose.runOnIdle { state = ActivityUiState(loading = false, loadError = true, now = now) }
+        compose.onNodeWithText("Could not load your pickups.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+        compose.runOnIdle { state = ActivityUiState(loading = false, now = now) }
+        compose.onNodeWithText("No upcoming pickups").assertIsDisplayed()
+        compose.onNodeWithText("Browse food").assertIsDisplayed()
+        compose.onNodeWithText("History").performClick()
+        compose.onNodeWithText("No pickup history").assertIsDisplayed()
     }
 }

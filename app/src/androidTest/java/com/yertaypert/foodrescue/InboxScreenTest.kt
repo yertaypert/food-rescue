@@ -1,10 +1,13 @@
 package com.yertaypert.foodrescue
 
 import androidx.compose.runtime.*
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.yertaypert.foodrescue.domain.model.*
 import com.yertaypert.foodrescue.domain.notifications.InboxHistory
+import com.yertaypert.foodrescue.domain.notifications.InboxNotification
+import com.yertaypert.foodrescue.domain.notifications.NotificationType
 import com.yertaypert.foodrescue.presentation.screens.*
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.domain.repository.NotificationRepository
@@ -110,5 +113,29 @@ class InboxScreenTest {
         compose.onNodeWithText("Mark all as read").assertIsNotEnabled()
         compose.onNodeWithText("Pickup completed").performClick()
         compose.onNodeWithText("Bread 25").assertIsDisplayed()
+    }
+
+    @Test fun notificationsLoadingEmptyErrorAndWriteError() {
+        var retries = 0
+        val state = mutableStateOf(NotificationsUiState(loading = true))
+        compose.setContent {
+            FoodRescueTheme {
+                NotificationsScreen(state.value, false, {}, { retries++ }, {}, {}, {})
+            }
+        }
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        compose.runOnIdle { state.value = NotificationsUiState(loading = false) }
+        compose.onNodeWithText("You're all caught up").assertIsDisplayed()
+        compose.runOnIdle { state.value = NotificationsUiState(loading = false, loadError = true) }
+        compose.onNodeWithText("Could not load notifications.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+        val now = System.currentTimeMillis()
+        compose.runOnIdle {
+            state.value = NotificationsUiState(loading = false, writeError = true, now = now,
+                items = listOf(InboxNotification("a", NotificationType.NewReservation, "Bread", now, "1", false)))
+        }
+        compose.onNodeWithText("Couldn't save read status. Try marking notifications again.").assertIsDisplayed()
+        compose.onNodeWithText("Mark all as read").assertIsEnabled()
     }
 }

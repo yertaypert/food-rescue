@@ -1,6 +1,8 @@
 package com.yertaypert.foodrescue
 
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.SavedStateHandle
@@ -109,5 +111,23 @@ class EditListingScreenTest {
         compose.waitUntil(5000) { (model.uiState.value as? EditListingUiState.Form)?.error != null }
         compose.onNodeWithText("New title").assertExists()
         compose.onNodeWithText("Save changes").assertIsEnabled()
+    }
+
+    @Test fun loadingErrorAndUnavailableStates() {
+        var retries = 0
+        val state = mutableStateOf<EditListingUiState>(EditListingUiState.Loading)
+        compose.setContent {
+            FoodRescueTheme {
+                EditListingScreen(state.value, {}, { retries++ }, {}, {}, {}, {}, {})
+            }
+        }
+        compose.onNode(hasProgressBarRangeInfo(ProgressBarRangeInfo.Indeterminate)).assertIsDisplayed()
+        compose.runOnIdle { state.value = EditListingUiState.Error }
+        compose.onNodeWithText("Could not load this listing.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        compose.runOnIdle { assertEquals(1, retries) }
+        compose.runOnIdle { state.value = EditListingUiState.Unavailable }
+        compose.onNodeWithText("This listing changed or is no longer available to edit.").assertIsDisplayed()
+        compose.onNodeWithText("Back to My Listings").assertIsDisplayed()
     }
 }
