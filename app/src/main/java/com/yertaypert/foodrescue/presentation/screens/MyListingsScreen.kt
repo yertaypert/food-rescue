@@ -72,6 +72,7 @@ import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
 import com.yertaypert.foodrescue.presentation.components.CategorySelector
+import com.yertaypert.foodrescue.presentation.components.DestructiveDialogButtons
 import com.yertaypert.foodrescue.presentation.components.EmptyArt
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.components.FoodRescueBottomSheet
@@ -598,12 +599,16 @@ internal fun MyListingsScreen(
             title = { Text("Withdraw listing?") },
             text = { Text("${withdrawal.title} will be removed from the feed.") },
             confirmButton = {
-                TextButton(enabled = !state.busy, onClick = {
-                    pendingWithdrawalId = null
-                    onWithdraw(withdrawal)
-                }) { Text("Withdraw") }
-            },
-            dismissButton = { TextButton(onClick = { pendingWithdrawalId = null }) { Text("Cancel") } }
+                DestructiveDialogButtons(
+                    confirmLabel = "Withdraw",
+                    confirmEnabled = !state.busy,
+                    onConfirm = {
+                        pendingWithdrawalId = null
+                        onWithdraw(withdrawal)
+                    },
+                    onCancel = { pendingWithdrawalId = null }
+                )
+            }
         )
     }
 

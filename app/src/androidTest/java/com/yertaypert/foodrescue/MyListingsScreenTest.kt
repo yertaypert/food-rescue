@@ -107,6 +107,17 @@ class MyListingsScreenTest {
         compose.onNodeWithContentDescription("Pickup addresses").assertIsDisplayed()
         compose.onNodeWithText("Available").assertIsDisplayed()
         compose.onNodeWithText("Withdraw listing").performScrollTo().performClick()
+        val withdraw = compose.onNodeWithText("Withdraw").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val cancel = compose.onNodeWithText("Cancel").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val dialog = compose.onNode(isDialog()).getUnclippedBoundsInRoot()
+        assertTrue(cancel.top > withdraw.bottom)
+        assertTrue(withdraw.right - withdraw.left > (dialog.right - dialog.left) * 0.5f)
+        assertEquals(withdraw.left, cancel.left)
+        assertEquals(withdraw.right, cancel.right)
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithText("Withdraw listing?").assertDoesNotExist()
+        compose.runOnIdle { assertEquals(null, withdrawn) }
+        compose.onNodeWithText("Withdraw listing").performScrollTo().performClick()
         compose.onNodeWithText("Withdraw").performClick()
         compose.runOnIdle { assertEquals(bread, withdrawn) }
     }

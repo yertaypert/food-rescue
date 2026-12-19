@@ -25,6 +25,7 @@ import com.yertaypert.foodrescue.domain.location.FeedLocationPreference
 import com.yertaypert.foodrescue.domain.model.AccountType
 import com.yertaypert.foodrescue.domain.model.UserProfile
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
+import com.yertaypert.foodrescue.presentation.components.DestructiveDialogButtons
 import com.yertaypert.foodrescue.presentation.components.EmptyArt
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.components.FoodRescueBottomSheet
@@ -246,25 +247,11 @@ fun ProfileScreen(
         title = { Text("Log out?") },
         text = { Text("You’ll be signed out of ${state.email} on this device.") },
         confirmButton = {
-            Column(Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                FilledTonalButton(
-                    onClick = { confirm = false; onSignOut() },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    contentPadding = PaddingValues(Spacing.md),
-                    colors = ButtonDefaults.filledTonalButtonColors(
-                        containerColor = colors.errorContainer,
-                        contentColor = colors.onErrorContainer
-                    )
-                ) { Text("Log out", style = MaterialTheme.typography.titleMedium) }
-                OutlinedButton(
-                    onClick = { confirm = false },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = MaterialTheme.shapes.large,
-                    contentPadding = PaddingValues(Spacing.md)
-                ) { Text("Cancel", style = MaterialTheme.typography.titleMedium) }
-            }
+            DestructiveDialogButtons(
+                confirmLabel = "Log out",
+                onConfirm = { confirm = false; onSignOut() },
+                onCancel = { confirm = false }
+            )
         }
     )
 }
