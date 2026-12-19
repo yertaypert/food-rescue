@@ -3,12 +3,14 @@ package com.yertaypert.foodrescue.presentation.screens
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
 import com.yertaypert.foodrescue.presentation.components.PickupWindowSelection
 import com.yertaypert.foodrescue.presentation.screens.EditListingUiState.*
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.presentation.util.pickupClock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -82,7 +84,7 @@ internal class EditListingViewModel @Inject constructor(
         val changes = form.changes(now, ZoneId.systemDefault())
         val error = foodDetailsError(form.title, form.description)
         if (error != null || changes == null) {
-            state.value = form.copy(error = error ?: "Choose a valid pickup window ending in the future.")
+            state.value = form.copy(error = error ?: UiText.res(R.string.edit_listing_invalid_pickup_window))
             return
         }
         state.value = form.copy(saving = true, error = null)
@@ -95,7 +97,7 @@ internal class EditListingViewModel @Inject constructor(
             } catch (_: ListingUnavailableException) {
                 Unavailable
             } catch (_: Exception) {
-                form.copy(error = "Could not save changes. Check your connection and try again.")
+                form.copy(error = UiText.res(R.string.common_save_changes_connection_error))
             }
         }
     }

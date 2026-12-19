@@ -3,6 +3,7 @@ package com.yertaypert.foodrescue.presentation.screens
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
@@ -16,6 +17,7 @@ import com.yertaypert.foodrescue.domain.repository.PickupAddressBookAccessDenied
 import com.yertaypert.foodrescue.domain.repository.PickupAddressBookSnapshot
 import com.yertaypert.foodrescue.domain.repository.PickupConfirmation
 import com.yertaypert.foodrescue.domain.usecase.PublishListingUseCase
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.presentation.util.pickupClock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -72,7 +74,7 @@ sealed interface ListingPickupAddressState {
 
 data class PickupConfirmationFeedback(
     val reservationId: String,
-    val error: String? = null
+    val error: UiText? = null
 )
 
 data class MyListingsUiState(
@@ -85,12 +87,12 @@ data class MyListingsUiState(
     val published: Boolean = false,
     val returnToActive: Boolean = false,
     val hasExistingPickups: Boolean = false,
-    val actionError: String? = null,
+    val actionError: UiText? = null,
     val pickupConfirmation: PickupConfirmationFeedback? = null,
     val addresses: List<SavedAddress> = emptyList(),
     val addressBookStatus: PickupAddressBookStatus = PickupAddressBookStatus.Loading,
     val addressBusy: Boolean = false,
-    val addressError: String? = null,
+    val addressError: UiText? = null,
     val savedAddress: SavedAddress? = null,
     val listingPickupAddresses: Map<String, ListingPickupAddressState> = emptyMap()
 ) {
@@ -237,7 +239,7 @@ class MyListingsViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                _state.update { it.copy(addressError = "Could not update pickup addresses. Try again.") }
+                _state.update { it.copy(addressError = UiText.res(R.string.mylistings_address_update_error)) }
             } finally {
                 _state.update { it.copy(addressBusy = false) }
             }
@@ -262,7 +264,7 @@ class MyListingsViewModel @Inject constructor(
                 return PickupPublishResult.DeadlineExpired
             }
             PickupPublishTimes.InvalidLocalTime -> {
-                _state.update { it.copy(actionError = "Choose pickup times that occur once in your local time zone.") }
+                _state.update { it.copy(actionError = UiText.res(R.string.mylistings_invalid_local_time)) }
                 return PickupPublishResult.Handled
             }
             is PickupPublishTimes.Valid -> result
@@ -271,7 +273,7 @@ class MyListingsViewModel @Inject constructor(
             title, description, category, addressId, times.startMillis, times.endMillis,
             pickupInstructions = pickupInstructions, photoJpeg = photoJpeg
         )
-        act("Could not publish the listing. Try again.") {
+        act(UiText.res(R.string.mylistings_publish_error)) {
             val error = publishListing(draft, publishedAt)
             _state.update { it.copy(published = error == null, actionError = error?.message()) }
         }
@@ -284,7 +286,7 @@ class MyListingsViewModel @Inject constructor(
         }
     }
 
-    fun withdraw(listing: Listing) = act("Could not withdraw the listing. Try again.") {
+    fun withdraw(listing: Listing) = act(UiText.res(R.string.mylistings_withdraw_error)) {
         repository.withdraw(listing.id)
     }
 
@@ -300,9 +302,9 @@ class MyListingsViewModel @Inject constructor(
             try {
                 val error = when (repository.confirmPickup(listing, code)) {
                     PickupConfirmation.Confirmed -> null
-                    PickupConfirmation.IncorrectCode -> "Code didn’t match. Ask the seeker to check Pickup details."
-                    PickupConfirmation.AttemptLimit -> "Too many attempts. Wait up to two minutes and try again."
-                    PickupConfirmation.ReservationChanged -> "This reservation has changed. Check the listing status."
+                    PickupConfirmation.IncorrectCode -> UiText.res(R.string.mylistings_pickup_code_incorrect)
+                    PickupConfirmation.AttemptLimit -> UiText.res(R.string.mylistings_pickup_code_attempt_limit)
+                    PickupConfirmation.ReservationChanged -> UiText.res(R.string.mylistings_pickup_code_reservation_changed)
                 }
                 _state.update { it.copy(pickupConfirmation = PickupConfirmationFeedback(reservationId, error)) }
             } catch (e: CancellationException) {
@@ -310,7 +312,7 @@ class MyListingsViewModel @Inject constructor(
             } catch (_: Exception) {
                 _state.update {
                     it.copy(pickupConfirmation = PickupConfirmationFeedback(
-                        reservationId, "Could not confirm the pickup. Try again."
+                        reservationId, UiText.res(R.string.mylistings_pickup_confirm_error)
                     ))
                 }
             } finally {
@@ -319,7 +321,7 @@ class MyListingsViewModel @Inject constructor(
         }
     }
 
-    private fun act(fallbackMessage: String, operation: suspend () -> Unit) {
+    private fun act(fallbackMessage: UiText, operation: suspend () -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, actionError = null) }
         viewModelScope.launch {
@@ -328,10 +330,10 @@ class MyListingsViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w("MyListingsViewModel", fallbackMessage, e)
+                Log.w("MyListingsViewModel", fallbackMessage.toString(), e)
                 val message = when (e) {
-                    is InvalidPickupAddressException -> "This pickup address is no longer available. Choose an address."
-                    is ListingUnavailableException -> "This listing has changed. Check its current status."
+                    is InvalidPickupAddressException -> UiText.res(R.string.mylistings_pickup_address_unavailable)
+                    is ListingUnavailableException -> UiText.res(R.string.mylistings_listing_changed)
                     else -> fallbackMessage
                 }
                 _state.update { it.copy(actionError = message) }

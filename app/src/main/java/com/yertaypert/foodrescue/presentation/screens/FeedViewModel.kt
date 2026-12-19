@@ -3,6 +3,7 @@ package com.yertaypert.foodrescue.presentation.screens
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
 import com.yertaypert.foodrescue.domain.location.FeedLocationPreference
 import com.yertaypert.foodrescue.domain.location.FeedLocationPreferences
@@ -13,6 +14,7 @@ import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.presentation.util.pickupClock
 import com.yertaypert.foodrescue.presentation.util.distanceFrom
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -177,7 +179,7 @@ class FeedViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Could not load listings", e)
-                val error = FeedContent.Error("Could not load listings. Check your connection and try again.")
+                val error = FeedContent.Error(UiText.res(R.string.feed_load_error))
                 _uiState.update { it.copy(content = error) }
             }
         }

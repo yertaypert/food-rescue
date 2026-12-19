@@ -1,4 +1,8 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.UiText
+import com.yertaypert.foodrescue.presentation.util.asString
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
@@ -60,10 +64,10 @@ fun LoginScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Log in") },
+                title = { Text(stringResource(R.string.login_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 }
             )
@@ -80,22 +84,22 @@ fun LoginScreen(
         ) {
             AuthHeader(
                 icon = Icons.Outlined.Eco,
-                subtitle = "Log in to claim or manage listings",
+                subtitle = stringResource(R.string.login_subtitle),
                 modifier = Modifier.padding(vertical = Spacing.md)
             )
 
             FormTextField(
-                label = "Email",
+                label = stringResource(R.string.common_email),
                 value = uiState.email,
                 onValueChange = onEmailChange,
-                placeholder = "alex@email.com",
+                placeholder = stringResource(R.string.login_email_placeholder),
                 errorText = uiState.emailError,
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next
             )
 
             FormTextField(
-                label = "Password",
+                label = stringResource(R.string.common_password),
                 value = uiState.password,
                 onValueChange = onPasswordChange,
                 isPassword = true,
@@ -111,9 +115,9 @@ fun LoginScreen(
             ) {
                 Text(
                     text = if (uiState.isSendingReset) {
-                        "Sending reset link…"
+                        stringResource(R.string.login_forgot_sending)
                     } else {
-                        "Forgot password?"
+                        stringResource(R.string.login_forgot)
                     },
                     style = MaterialTheme.typography.labelLarge
                 )
@@ -121,7 +125,7 @@ fun LoginScreen(
 
             if (uiState.resetEmailMessage != null) {
                 Text(
-                    text = uiState.resetEmailMessage,
+                    text = uiState.resetEmailMessage?.asString().orEmpty(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -130,15 +134,15 @@ fun LoginScreen(
             FormErrorText(uiState.submitError)
 
             AuthSubmitButton(
-                text = "Log in",
+                text = stringResource(R.string.common_log_in),
                 isLoading = uiState.isSubmitting,
                 onClick = onSubmit,
                 modifier = Modifier.fillMaxWidth()
             )
 
             AuthFooter(
-                prompt = "New here? ",
-                actionText = "Create an account",
+                prompt = stringResource(R.string.login_prompt),
+                actionText = stringResource(R.string.login_create_account),
                 onActionClick = onShowAuthDialog
             )
         }
@@ -217,7 +221,7 @@ private fun LoginScreenPreview() = previewLoginScreen()()
 @Preview(showBackground = true)
 @Composable
 private fun LoginScreenErrorPreview() =
-    previewLoginScreen(LoginUiState(submitError = "Incorrect email or password."))()
+    previewLoginScreen(LoginUiState(submitError = UiText.res(R.string.auth_error_invalid_credentials)))()
 
 @Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable

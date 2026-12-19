@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import android.content.res.Configuration
 import androidx.compose.foundation.horizontalScroll
@@ -71,7 +73,7 @@ private val previewOptions = listOf("Bakery", "Meals", "Drinks", "Dairy")
 private fun CategorySelectorPreview() {
     FoodRescueTheme {
         CategorySelector(
-            label = "Category",
+            label = stringResource(R.string.common_category),
             options = previewOptions,
             selected = "Bakery",
             onSelect = {}
@@ -84,7 +86,7 @@ private fun CategorySelectorPreview() {
 private fun CategorySelectorDarkPreview() {
     FoodRescueTheme {
         CategorySelector(
-            label = "Category",
+            label = stringResource(R.string.common_category),
             options = previewOptions,
             selected = "Meals",
             onSelect = {}

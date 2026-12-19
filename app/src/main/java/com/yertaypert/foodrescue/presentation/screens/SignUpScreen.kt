@@ -1,4 +1,7 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.UiText
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
@@ -54,10 +57,10 @@ fun SignUpScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
-                title = { Text("Create your account") },
+                title = { Text(stringResource(R.string.signup_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 }
             )
@@ -74,31 +77,31 @@ fun SignUpScreen(
         ) {
             AuthHeader(
                 icon = Icons.Outlined.RamenDining,
-                subtitle = "Find and claim surplus food nearby.",
+                subtitle = stringResource(R.string.signup_subtitle),
                 horizontalAlignment = Alignment.Start
             )
 
             FormTextField(
-                label = "Name",
+                label = stringResource(R.string.common_name),
                 value = uiState.name,
                 onValueChange = onNameChange,
-                placeholder = "Aidana Serik",
+                placeholder = stringResource(R.string.signup_name_placeholder),
                 errorText = uiState.nameError,
                 imeAction = ImeAction.Next
             )
 
             FormTextField(
-                label = "Email",
+                label = stringResource(R.string.common_email),
                 value = uiState.email,
                 onValueChange = onEmailChange,
-                placeholder = "aidana@email.com",
+                placeholder = stringResource(R.string.signup_email_placeholder),
                 errorText = uiState.emailError,
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next
             )
 
             FormTextField(
-                label = "Password",
+                label = stringResource(R.string.common_password),
                 value = uiState.password,
                 onValueChange = onPasswordChange,
                 isPassword = true,
@@ -110,7 +113,7 @@ fun SignUpScreen(
             FormErrorText(uiState.submitError)
 
             AuthSubmitButton(
-                text = if (uiState.profileSavePending) "Retry saving profile" else "Create account",
+                text = stringResource(if (uiState.profileSavePending) R.string.signup_retry_saving else R.string.signup_submit),
                 isLoading = uiState.isSubmitting,
                 onClick = onSubmit,
                 modifier = Modifier
@@ -119,8 +122,8 @@ fun SignUpScreen(
             )
 
             AuthFooter(
-                prompt = "Already have an account? ",
-                actionText = "Log in",
+                prompt = stringResource(R.string.signup_prompt),
+                actionText = stringResource(R.string.common_log_in),
                 onActionClick = onLogin
             )
         }
@@ -179,7 +182,7 @@ private fun SignUpScreenErrorPreview() = previewSignUpScreen(
     SignUpUiState(
         name = "Aidana Serik",
         email = "aidana@email.com",
-        submitError = "An account with this email already exists. Try logging in instead."
+        submitError = UiText.res(R.string.auth_error_email_in_use)
     )
 )()
 

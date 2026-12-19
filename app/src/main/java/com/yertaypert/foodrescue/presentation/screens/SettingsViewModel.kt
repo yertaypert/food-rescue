@@ -2,7 +2,9 @@ package com.yertaypert.foodrescue.presentation.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.repository.*
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.presentation.util.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -14,7 +16,7 @@ data class SettingsUiState(
     val email: String,
     val appearance: Appearance,
     val sending: Boolean = false,
-    val message: String? = null,
+    val message: UiText? = null,
     val failed: Boolean = false
 )
 
@@ -45,7 +47,7 @@ class SettingsViewModel @Inject constructor(
             }
             val error = (result as? AuthResult.Error)?.error?.takeUnless { it == AuthError.UserNotFound }
             reset.update { it.copy(sending = false, failed = error != null,
-                message = error?.toUserMessage() ?: "Check $email for a password reset link.") }
+                message = error?.toUserMessage() ?: UiText.res(R.string.settings_reset_sent, email)) }
         }
     }
 }

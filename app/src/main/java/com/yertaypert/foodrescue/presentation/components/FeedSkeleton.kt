@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
@@ -17,12 +19,13 @@ import com.yertaypert.foodrescue.presentation.theme.Spacing
 @Composable
 internal fun FeedSkeleton(searching: Boolean) {
     val pulse = rememberInfiniteTransition(label = "Loading listings")
+    val loadingDescription = stringResource(R.string.feed_loading_listings)
     val alpha by pulse.animateFloat(
         initialValue = 0.5f, targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse), label = "Pulse"
     )
     Column(
-        Modifier.fillMaxWidth().semantics { contentDescription = "Loading listings" }
+        Modifier.fillMaxWidth().semantics { contentDescription = loadingDescription }
             .graphicsLayer { this.alpha = alpha },
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {

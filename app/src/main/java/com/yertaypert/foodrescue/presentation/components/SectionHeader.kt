@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -37,5 +39,5 @@ fun SectionHeader(
 @Preview
 @Composable
 private fun SectionHeaderPreview() {
-    FoodRescueTheme { SectionHeader("Ending soon") }
+    FoodRescueTheme { SectionHeader(stringResource(R.string.feed_ending_soon)) }
 }

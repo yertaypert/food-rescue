@@ -1,4 +1,8 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.displayTitle
+import com.yertaypert.foodrescue.presentation.util.savedAddressIcon
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -51,37 +55,33 @@ internal fun SavedAddressRow(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    if (selected) Icons.Outlined.Check else when (address.label.trim().lowercase()) {
-                        "home" -> Icons.Outlined.Home
-                        "work" -> Icons.Outlined.WorkOutline
-                        else -> Icons.Outlined.LocationOn
-                    },
+                    if (selected) Icons.Outlined.Check else savedAddressIcon(address.label),
                     contentDescription = null,
                     tint = if (selected) colors.onPrimary else colors.onSurface
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(address.title, style = MaterialTheme.typography.titleMedium,
+                Text(address.displayTitle(), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (address.label.isNotBlank()) {
                     Text(address.location.displayName, style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
-                if (selected) Text("Selected", style = MaterialTheme.typography.labelMedium,
+                if (selected) Text(stringResource(R.string.common_selected), style = MaterialTheme.typography.labelMedium,
                     color = colors.primary)
             }
             Box {
                 IconButton(onClick = { menu = true }, enabled = enabled) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Manage ${address.title}")
+                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.common_manage_address, address.displayTitle()))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
-                        text = { Text("Edit") },
+                        text = { Text(stringResource(R.string.common_edit)) },
                         leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
                         onClick = { menu = false; onEdit() }
                     )
                     DropdownMenuItem(
-                        text = { Text("Remove") },
+                        text = { Text(stringResource(R.string.common_remove)) },
                         leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
                         onClick = { menu = false; confirmRemoval = true }
                     )
@@ -108,11 +108,11 @@ internal fun RemoveAddressDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Remove this saved address?") },
-        text = { Text(address.title) },
+        title = { Text(stringResource(R.string.address_remove_title)) },
+        text = { Text(address.displayTitle()) },
         confirmButton = {
-            TextButton(onClick = { onDismiss(); onRemove() }, enabled = enabled) { Text("Remove") }
+            TextButton(onClick = { onDismiss(); onRemove() }, enabled = enabled) { Text(stringResource(R.string.common_remove)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } }
     )
 }

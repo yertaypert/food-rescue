@@ -1,6 +1,8 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.model.UserProfile
+import com.yertaypert.foodrescue.presentation.util.UiText
 
 data class ProfileUiState(
     val email: String,
@@ -13,9 +15,11 @@ data class ProfileUiState(
 ) {
     val canEdit get() = profile != null && hasAccountRole
     val name get() = profile?.displayName?.trim()?.takeIf { it.isNotEmpty() }
-        ?: email.substringBefore('@').ifBlank { "Account" }
-    val initials get() = name.split(Regex("\\s+")).take(2)
-        .joinToString("") { it.substring(0, it.offsetByCodePoints(0, 1)) }.uppercase()
-    val approvalLabel get() = if (approved) "Approved" else "Pending approval"
+        ?: email.substringBefore('@').takeIf { it.isNotBlank() }.orEmpty()
+    val initials get() = name.takeIf { it.isNotBlank() }?.split(Regex("\\s+"))?.take(2)
+        ?.joinToString("") { it.substring(0, it.offsetByCodePoints(0, 1)) }?.uppercase().orEmpty()
+    val approvalLabel: UiText get() = UiText.res(
+        if (approved) R.string.profile_approved else R.string.profile_pending_approval
+    )
     val showAddresses get() = !business || approved
 }

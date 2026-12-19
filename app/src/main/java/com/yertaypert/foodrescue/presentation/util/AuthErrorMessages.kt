@@ -1,26 +1,17 @@
 package com.yertaypert.foodrescue.presentation.util
 
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.repository.AuthError
 
-fun AuthError.toUserMessage(): String = when (this) {
-    AuthError.EmailInUse ->
-        "An account with this email already exists. Try logging in instead."
-    AuthError.WeakPassword ->
-        "That password is too weak. Use at least 6 characters."
-    AuthError.InvalidEmail ->
-        "Enter a valid email address."
-    AuthError.ProviderDisabled ->
-        "Email/password sign-in is not enabled for this Firebase project."
-    AuthError.InvalidCredentials ->
-        "Incorrect email or password."
-    AuthError.UserNotFound ->
-        "No account was found for that email."
-    AuthError.UserDisabled ->
-        "This account has been disabled."
-    AuthError.TooManyRequests ->
-        "Too many attempts. Wait a moment and try again."
-    AuthError.Network ->
-        "No internet connection. Check your connection and try again."
-    AuthError.Unknown ->
-        "Something went wrong. Please try again."
+fun AuthError.toUserMessage(): UiText = when (this) {
+    AuthError.EmailInUse -> UiText.res(R.string.auth_error_email_in_use)
+    AuthError.WeakPassword -> UiText.res(R.string.auth_error_weak_password)
+    AuthError.InvalidEmail -> UiText.res(R.string.auth_error_invalid_email)
+    AuthError.ProviderDisabled -> UiText.res(R.string.auth_error_provider_disabled)
+    AuthError.InvalidCredentials -> UiText.res(R.string.auth_error_invalid_credentials)
+    AuthError.UserNotFound -> UiText.res(R.string.auth_error_user_not_found)
+    AuthError.UserDisabled -> UiText.res(R.string.auth_error_user_disabled)
+    AuthError.TooManyRequests -> UiText.res(R.string.auth_error_too_many_requests)
+    AuthError.Network -> UiText.res(R.string.auth_error_network)
+    AuthError.Unknown -> UiText.res(R.string.auth_error_unknown)
 }

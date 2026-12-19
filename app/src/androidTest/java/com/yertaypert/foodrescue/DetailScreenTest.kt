@@ -9,6 +9,7 @@ import com.yertaypert.foodrescue.domain.model.*
 import com.yertaypert.foodrescue.presentation.AccountAccess
 import com.yertaypert.foodrescue.presentation.screens.*
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
+import com.yertaypert.foodrescue.presentation.util.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -62,7 +63,7 @@ class DetailScreenTest {
             state = state.copy(isClaiming = true)
         }
         compose.onNodeWithText("Reserving…").assertIsNotEnabled()
-        compose.runOnIdle { state = state.copy(isClaiming = false, claimError = "Try later") }
+        compose.runOnIdle { state = state.copy(isClaiming = false, claimError = UiText.Plain("Try later")) }
         compose.onNodeWithText("Try later").assertIsDisplayed()
         reserve.assertIsEnabled()
         compose.runOnIdle { state = state.copy(canReserve = false) }

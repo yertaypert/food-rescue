@@ -1,4 +1,8 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.displayTitle
+import com.yertaypert.foodrescue.presentation.util.savedAddressIcon
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -37,11 +41,11 @@ internal fun FeedLocationSheet(
 ) {
     FoodRescueBottomSheet(onDismiss) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            SheetHeader("Choose your location", "Close location picker", onDismiss,
+            SheetHeader(stringResource(R.string.feed_location_sheet_title), stringResource(R.string.feed_location_sheet_close), onDismiss,
                 Modifier.padding(horizontal = Spacing.md).padding(bottom = Spacing.md))
             LocationChoice(
-                title = "Use current location",
-                subtitle = "Sort by distance from this device",
+                title = stringResource(R.string.feed_use_current_location),
+                subtitle = stringResource(R.string.feed_use_current_location_subtitle),
                 icon = Icons.Outlined.MyLocation,
                 selected = location.activeMode == FeedLocationMode.Current,
                 onClick = onUseCurrent
@@ -50,13 +54,9 @@ internal fun FeedLocationSheet(
                 key(address.id) {
                     HorizontalDivider(Modifier.padding(start = Spacing.md))
                     LocationChoice(
-                        title = address.title,
-                        subtitle = if (address.label.isBlank()) "Almaty" else address.location.displayName,
-                        icon = when (address.label.trim().lowercase()) {
-                            "home" -> Icons.Outlined.Home
-                            "work" -> Icons.Outlined.WorkOutline
-                            else -> Icons.Outlined.LocationOn
-                        },
+                        title = address.displayTitle(),
+                        subtitle = if (address.label.isBlank()) stringResource(R.string.feed_almaty) else address.location.displayName,
+                        icon = savedAddressIcon(address.label),
                         selected = location.activeMode == FeedLocationMode.SavedAddress &&
                             location.preference.selectedId == address.id,
                         onClick = { onUseSaved(address.id) }
@@ -68,8 +68,8 @@ internal fun FeedLocationSheet(
             }
             HorizontalDivider(Modifier.padding(start = Spacing.md))
             LocationChoice(
-                title = "All Almaty",
-                subtitle = "Show pickups ending soonest first",
+                title = stringResource(R.string.feed_all_almaty),
+                subtitle = stringResource(R.string.feed_all_almaty_subtitle),
                 icon = Icons.Outlined.Map,
                 selected = location.activeMode == FeedLocationMode.AllAlmaty,
                 onClick = onAllAlmaty
@@ -82,7 +82,7 @@ internal fun FeedLocationSheet(
         ) {
             Icon(Icons.Outlined.Add, contentDescription = null)
             Spacer(Modifier.width(Spacing.sm))
-            Text("Add new address", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.feed_add_new_address), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -135,16 +135,16 @@ private fun AddressActions(address: SavedAddress, onEdit: () -> Unit, onRemove: 
     var confirmRemoval by rememberSaveable { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
-            Icon(Icons.Outlined.MoreVert, contentDescription = "Manage ${address.title}")
+            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.common_manage_address, address.displayTitle()))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-                text = { Text("Edit") },
+                text = { Text(stringResource(R.string.common_edit)) },
                 leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
                 onClick = { expanded = false; onEdit() }
             )
             DropdownMenuItem(
-                text = { Text("Remove") },
+                text = { Text(stringResource(R.string.common_remove)) },
                 leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
                 onClick = { expanded = false; confirmRemoval = true }
             )

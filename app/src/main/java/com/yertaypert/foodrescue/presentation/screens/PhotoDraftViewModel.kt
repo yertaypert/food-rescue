@@ -10,7 +10,9 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.repository.MAX_PHOTO_BYTES
+import com.yertaypert.foodrescue.presentation.util.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -28,7 +30,7 @@ internal data class PhotoDraft(
     val jpeg: ByteArray? = null,
     val preview: Bitmap? = null,
     val processing: Boolean = false,
-    val error: String? = null
+    val error: UiText? = null
 )
 
 // Scoped to the editor back stack entry, independent of the shared My Listings state.
@@ -57,7 +59,7 @@ internal class PhotoDraftViewModel @Inject constructor(
 
     fun unavailable() {
         clearCapture()
-        draft.value = draft.value.copy(error = "Could not open the photo source. Try another option.")
+        draft.value = draft.value.copy(error = UiText.res(R.string.photo_source_error))
     }
 
     fun remove() { draft.value = PhotoDraft() }
@@ -79,7 +81,7 @@ internal class PhotoDraftViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                draft.value = previous.copy(error = "Could not read this photo. Try a different image.")
+                draft.value = previous.copy(error = UiText.res(R.string.photo_read_error))
             } finally {
                 clearCapture()
             }

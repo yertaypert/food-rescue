@@ -1,21 +1,23 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.domain.usecase.ListingValidationError
 import com.yertaypert.foodrescue.domain.usecase.validateFoodDetails
+import com.yertaypert.foodrescue.presentation.util.UiText
 
-internal const val EXPIRED_PICKUP_MESSAGE = "That pickup end time has passed. Pick a new time."
+internal val EXPIRED_PICKUP_MESSAGE = UiText.res(R.string.listing_validation_expired_pickup)
 
-internal fun foodDetailsError(title: String, description: String): String? =
+internal fun foodDetailsError(title: String, description: String): UiText? =
     validateFoodDetails(title, description)?.message()
 
-internal fun ListingValidationError.message(): String = when (this) {
-    ListingValidationError.Title -> "Enter a food name between 1 and 100 characters."
-    ListingValidationError.Description -> "Enter a description between 1 and 1,000 characters."
-    ListingValidationError.Address -> "Choose a pickup address."
+internal fun ListingValidationError.message(): UiText = when (this) {
+    ListingValidationError.Title -> UiText.res(R.string.listing_validation_title)
+    ListingValidationError.Description -> UiText.res(R.string.listing_validation_description)
+    ListingValidationError.Address -> UiText.res(R.string.listing_validation_address)
     ListingValidationError.Instructions ->
-        "Keep pickup instructions to $MAX_PICKUP_INSTRUCTIONS_LENGTH characters or fewer."
-    ListingValidationError.PickupWindow -> "Pickup must end after it starts."
+        UiText.res(R.string.listing_validation_instructions, MAX_PICKUP_INSTRUCTIONS_LENGTH)
+    ListingValidationError.PickupWindow -> UiText.res(R.string.listing_validation_pickup_window)
     ListingValidationError.DeadlineExpired -> EXPIRED_PICKUP_MESSAGE
-    ListingValidationError.Photo -> "Choose a smaller photo or remove it."
+    ListingValidationError.Photo -> UiText.res(R.string.listing_validation_photo)
 }

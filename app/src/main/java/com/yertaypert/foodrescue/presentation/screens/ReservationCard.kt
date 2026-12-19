@@ -1,4 +1,7 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.displayLabel
 
 import android.graphics.Bitmap
 import androidx.compose.animation.animateColorAsState
@@ -45,7 +48,7 @@ internal fun ReservationCard(
     OutlinedCard(modifier = modifier, shape = MaterialTheme.shapes.large) {
         Column(
             Modifier.fillMaxWidth()
-                .then(if (active) Modifier.clickable(onClickLabel = "Pickup details", onClick = onDetails) else Modifier)
+                .then(if (active) Modifier.clickable(onClickLabel = stringResource(R.string.common_pickup_details), onClick = onDetails) else Modifier)
                 .padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
@@ -67,7 +70,7 @@ internal fun ReservationCard(
                 AddressRow(address, addressError, onRetryAddress)
                 HorizontalDivider()
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Pickup details", Modifier.weight(1f), style = type.labelLarge)
+                    Text(stringResource(R.string.common_pickup_details), Modifier.weight(1f), style = type.labelLarge)
                     Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, tint = colors.primary)
                 }
             }
@@ -101,7 +104,7 @@ internal fun ReservationBadge(status: ReservationStatus) {
         ReservationStatus.Cancelled -> colors.error
         ReservationStatus.Expired -> colors.outline
     }
-    StatusBadge(status.label, accent)
+    StatusBadge(status.displayLabel(), accent)
 }
 
 @Composable
@@ -133,8 +136,8 @@ internal fun AddressRow(address: PickupAddress?, error: Boolean, retry: () -> Un
     PickupInfo(Icons.Outlined.LocationOn) {
         when {
             address != null -> Text(address.address)
-            error -> PickupError("Could not load the address.", retry)
-            else -> Text("Loading pickup address…")
+            error -> PickupError(stringResource(R.string.reservation_load_address_error), retry)
+            else -> Text(stringResource(R.string.common_loading_pickup_address))
         }
     }
 }

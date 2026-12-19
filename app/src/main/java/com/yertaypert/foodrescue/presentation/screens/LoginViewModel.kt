@@ -2,10 +2,12 @@ package com.yertaypert.foodrescue.presentation.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.repository.AuthError
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.AuthResult
 import com.yertaypert.foodrescue.presentation.util.AuthValidation
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.presentation.util.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -46,8 +48,8 @@ class LoginViewModel @Inject constructor(
         if (state.isSubmitting) return
 
         val email = state.email.trim()
-        val emailError = AuthValidation.emailError(email)
-        val passwordError = AuthValidation.signInPasswordError(state.password)
+        val emailError = AuthValidation.emailError(email)?.let { UiText.res(it) }
+        val passwordError = AuthValidation.signInPasswordError(state.password)?.let { UiText.res(it) }
         if (emailError != null || passwordError != null) {
             _uiState.update {
                 it.copy(
@@ -88,7 +90,7 @@ class LoginViewModel @Inject constructor(
         if (state.isSendingReset) return
 
         val email = state.email.trim()
-        val emailError = AuthValidation.emailError(email)
+        val emailError = AuthValidation.emailError(email)?.let { UiText.res(it) }
         if (emailError != null) {
             _uiState.update {
                 it.copy(
@@ -112,7 +114,7 @@ class LoginViewModel @Inject constructor(
                 AuthResult.Error(AuthError.Unknown)
             }
             // Never reveal whether the address is registered.
-            val confirmation = "If an account exists for $email, a reset link is on its way."
+            val confirmation = UiText.res(R.string.login_reset_sent, email)
             _uiState.update { current ->
                 when (result) {
                     AuthResult.Success -> current.copy(

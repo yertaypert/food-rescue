@@ -1,4 +1,9 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.asString
+import com.yertaypert.foodrescue.presentation.util.businessTypeLabel
+import com.yertaypert.foodrescue.presentation.util.displayTitle
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -114,9 +119,9 @@ internal fun ColumnScope.MyAddressesContent(
     onDismiss: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
-    SheetHeader("My addresses", "Close saved addresses", onDismiss,
+    SheetHeader(stringResource(R.string.profile_addresses_title), stringResource(R.string.profile_addresses_close), onDismiss,
         modifier = Modifier.padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
-        subtitle = "Saved on this device and shared by everyone who uses it.")
+        subtitle = stringResource(R.string.profile_addresses_subtitle))
     Column(
         Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.md),
@@ -143,14 +148,14 @@ internal fun ColumnScope.MyAddressesContent(
     ) {
         Icon(Icons.Outlined.Add, contentDescription = null)
         Spacer(Modifier.width(Spacing.sm))
-        Text("Add address", style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.profile_add_address), style = MaterialTheme.typography.titleMedium)
     }
 }
 
 @Composable
 private fun EmptyAddresses() {
-    EmptyState("No saved addresses yet",
-        "Save a home, work or favorite pickup spot to find nearby food faster.", EmptyArt.Address)
+    EmptyState(stringResource(R.string.profile_no_addresses_title),
+        stringResource(R.string.profile_no_addresses_body), EmptyArt.Address)
 }
 
 @Composable
@@ -190,7 +195,7 @@ fun ProfileScreen(
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    PickupScaffold("Profile", onBack) { padding ->
+    PickupScaffold(stringResource(R.string.profile_title), onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             Row(Modifier.fillMaxWidth().clickable(enabled = state.canEdit, onClick = onEdit)
@@ -198,28 +203,30 @@ fun ProfileScreen(
                 horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                 Box(Modifier.size(Spacing.md * 4).background(colors.primaryContainer, CircleShape),
                     contentAlignment = Alignment.Center) {
-                    Text(state.initials, style = MaterialTheme.typography.titleLarge, color = colors.onPrimaryContainer)
+                    val displayName = state.name.ifBlank { stringResource(R.string.profile_account) }
+                    Text(state.initials.ifBlank { displayName.substring(0, 1).uppercase() },
+                        style = MaterialTheme.typography.titleLarge, color = colors.onPrimaryContainer)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text(state.name, style = MaterialTheme.typography.titleLarge)
+                    Text(state.name.ifBlank { stringResource(R.string.profile_account) }, style = MaterialTheme.typography.titleLarge)
                     Text(state.email, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     if (state.business) {
-                        Text(listOfNotNull(state.profile?.businessType, state.approvalLabel).joinToString(" · "),
+                        Text(listOfNotNull(state.profile?.businessType?.let { businessTypeLabel(it) }, state.approvalLabel.asString()).joinToString(" · "),
                             style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                if (state.canEdit) Icon(Icons.Outlined.Edit, "Edit profile", tint = colors.onSurfaceVariant)
+                if (state.canEdit) Icon(Icons.Outlined.Edit, stringResource(R.string.profile_edit_profile), tint = colors.onSurfaceVariant)
             }
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            else if (state.profile == null) PickupError("Could not load your profile.", onRetry)
+            else if (state.profile == null) PickupError(stringResource(R.string.profile_load_error), onRetry)
             if (state.hasAccountRole) AccountGroup {
-                if (state.business) AccountRow(Icons.Outlined.Storefront, "My listings", onClick = onPickups)
-                else AccountRow(Icons.Outlined.ShoppingBag, "My pickups", onClick = onPickups)
-                AccountRow(Icons.Outlined.Notifications, "Notifications", badge = state.unreadCount, onClick = onInbox)
+                if (state.business) AccountRow(Icons.Outlined.Storefront, stringResource(R.string.profile_my_listings), onClick = onPickups)
+                else AccountRow(Icons.Outlined.ShoppingBag, stringResource(R.string.profile_my_pickups), onClick = onPickups)
+                AccountRow(Icons.Outlined.Notifications, stringResource(R.string.profile_notifications), badge = state.unreadCount, onClick = onInbox)
                 if (state.showAddresses) AccountRow(Icons.Outlined.LocationOn,
-                    if (state.business) "Pickup addresses" else "My addresses", onClick = onAddresses)
+                    stringResource(if (state.business) R.string.profile_pickup_addresses else R.string.profile_my_addresses), onClick = onAddresses)
             }
-            AccountGroup { AccountRow(Icons.Outlined.Settings, "Settings", onClick = onSettings) }
+            AccountGroup { AccountRow(Icons.Outlined.Settings, stringResource(R.string.profile_settings), onClick = onSettings) }
             Surface(
                 onClick = { confirm = true },
                 modifier = Modifier.fillMaxWidth(),
@@ -231,7 +238,7 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
-                    Text("Log out", Modifier.weight(1f).padding(start = Spacing.xs), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.profile_log_out), Modifier.weight(1f).padding(start = Spacing.xs), style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }
@@ -245,11 +252,11 @@ fun ProfileScreen(
                     tint = colors.onErrorContainer)
             }
         },
-        title = { Text("Log out?") },
-        text = { Text("You’ll be signed out of ${state.email} on this device.") },
+        title = { Text(stringResource(R.string.profile_log_out_title)) },
+        text = { Text(stringResource(R.string.profile_log_out_body, state.email)) },
         confirmButton = {
             DestructiveDialogButtons(
-                confirmLabel = "Log out",
+                confirmLabel = stringResource(R.string.profile_log_out),
                 onConfirm = { confirm = false; onSignOut() },
                 onCancel = { confirm = false }
             )

@@ -1,5 +1,6 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.domain.model.Listing
 
 sealed interface DetailUiState {
@@ -13,14 +14,14 @@ sealed interface DetailUiState {
         val reservationId: String? = null,
         val isClaiming: Boolean = false,
         val canReserve: Boolean = true,
-        val claimError: String? = null,
-        val pickupWindowLabel: String = listing.pickupWindow,
+        val claimError: UiText? = null,
+        val now: Long = System.currentTimeMillis(),
         val pickupInstructions: PickupInstructionsUiState? = null
     ) : DetailUiState {
         val isClaimed: Boolean get() = reservationId != null
     }
 
-    data class Error(val message: String) : DetailUiState
+    data class Error(val message: UiText) : DetailUiState
 }
 
 data class PickupInstructionsUiState(

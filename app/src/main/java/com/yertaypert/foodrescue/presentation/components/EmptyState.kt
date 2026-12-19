@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -124,6 +126,6 @@ private fun Illustration(art: EmptyArt) {
 @Composable
 private fun EmptyStatePreview() {
     FoodRescueTheme {
-        EmptyState("No listings right now", "Check back soon for new pickups in Almaty.", EmptyArt.Bag)
+        EmptyState(stringResource(R.string.feed_no_listings_title), stringResource(R.string.feed_no_listings_body), EmptyArt.Bag)
     }
 }

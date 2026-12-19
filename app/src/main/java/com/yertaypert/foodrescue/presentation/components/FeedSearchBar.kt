@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.shape.CircleShape
@@ -30,12 +32,12 @@ internal fun FeedSearchBar(query: String, onQueryChange: (String) -> Unit, modif
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
         shape = CircleShape,
-        placeholder = { Text("Search food or businesses", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        placeholder = { Text(stringResource(R.string.feed_search_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
         trailingIcon = if (query.isNotEmpty()) {
             {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Outlined.Close, contentDescription = "Clear search")
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.common_clear_search_content_description))
                 }
             }
         } else null,

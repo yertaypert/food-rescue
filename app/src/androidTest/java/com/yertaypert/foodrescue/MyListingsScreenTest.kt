@@ -18,6 +18,7 @@ import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.*
 import com.yertaypert.foodrescue.presentation.screens.*
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
+import com.yertaypert.foodrescue.presentation.util.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -45,7 +46,7 @@ class MyListingsScreenTest {
                     MyListingsScreen(state, {}, { newListings++ }, { editing = it }, {}, { withdrawn = it },
                         { _, input ->
                             code = input
-                            state = state.copy(pickupConfirmation = PickupConfirmationFeedback("r", "Wrong code"))
+                            state = state.copy(pickupConfirmation = PickupConfirmationFeedback("r", UiText.Plain("Wrong code")))
                         }, {}, {}, { _, _ -> }, targetId = null)
                 }
             }
@@ -280,7 +281,7 @@ class MyListingsScreenTest {
         compose.runOnIdle {
             assertEquals(2, choose)
             assertEquals(1, remove)
-            draft.value = PhotoDraft(error = "Could not read this photo. Try a different image.")
+            draft.value = PhotoDraft(error = UiText.res(R.string.photo_read_error))
         }
         compose.onNodeWithText("Could not read this photo. Try a different image.").assertIsDisplayed()
     }

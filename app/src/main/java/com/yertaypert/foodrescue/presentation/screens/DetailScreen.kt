@@ -1,4 +1,9 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.UiText
+import com.yertaypert.foodrescue.presentation.util.asString
+import com.yertaypert.foodrescue.presentation.util.displayLabel
 
 import android.Manifest
 import android.content.ActivityNotFoundException
@@ -80,9 +85,9 @@ fun DetailScreen(
             else WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom),
         topBar = {
             if (success == null) {
-                TopAppBar(title = { Text("Listing") }, navigationIcon = {
+                TopAppBar(title = { Text(stringResource(R.string.detail_title)) }, navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 })
             }
@@ -101,12 +106,12 @@ fun DetailScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.tertiary)
-                                Text("Pickup reserved", style = type.titleMedium)
+                                Text(stringResource(R.string.detail_pickup_reserved), style = type.titleMedium)
                             }
                         }
                         success.claimError?.let { error ->
                             Text(
-                                text = error,
+                                text = error.asString(),
                                 modifier = Modifier.padding(
                                     start = Spacing.md,
                                     end = Spacing.md,
@@ -118,8 +123,7 @@ fun DetailScreen(
                         }
                         if (canRetryAccess && !success.isClaimed) {
                             Text(
-                                text = if (access == AccountAccess.MissingProfile) "Your account profile is missing. Contact the project administrator if retrying doesn’t help."
-                                    else "Could not check your account.",
+                                text = stringResource(if (access == AccountAccess.MissingProfile) R.string.detail_missing_profile else R.string.detail_account_check_failed),
                                 modifier = Modifier.padding(start = Spacing.md, end = Spacing.md, top = Spacing.sm),
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -143,12 +147,12 @@ fun DetailScreen(
                             }
                             Text(
                                 when {
-                                    success.isClaimed -> "View pickup"
-                                    canRetryAccess -> "Retry account check"
-                                    access == AccountAccess.Loading -> "Checking account…"
-                                    success.isClaiming -> "Reserving…"
-                                    !success.canReserve -> "Unavailable"
-                                    else -> "Reserve free pickup"
+                                    success.isClaimed -> stringResource(R.string.detail_view_pickup)
+                                    canRetryAccess -> stringResource(R.string.detail_retry_account_check)
+                                    access == AccountAccess.Loading -> stringResource(R.string.detail_checking_account)
+                                    success.isClaiming -> stringResource(R.string.detail_reserving)
+                                    !success.canReserve -> stringResource(R.string.detail_unavailable)
+                                    else -> stringResource(R.string.detail_reserve)
                                 }
                             )
                         }
@@ -173,8 +177,8 @@ fun DetailScreen(
                 contentAlignment = Alignment.Center
             ) {
                 EmptyState(
-                    title = "Listing not found",
-                    message = "It may have been claimed or removed.",
+                    title = stringResource(R.string.detail_not_found_title),
+                    message = stringResource(R.string.detail_not_found_body),
                     art = EmptyArt.Missing
                 )
             }
@@ -220,7 +224,7 @@ private fun DetailContent(
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = colors.surface, contentColor = colors.onSurface)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back))
                 }
             }
             Column(Modifier.fillMaxWidth().windowInsetsPadding(horizontalInsets).padding(Spacing.md),
@@ -228,7 +232,7 @@ private fun DetailContent(
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Surface(shape = MaterialTheme.shapes.small, color = colors.primary.copy(alpha = .14f),
                         contentColor = colors.onSurface) {
-                        Text(listing.category.label, Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
+                        Text(listing.category.displayLabel(), Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
                             style = type.labelLarge)
                     }
                     Text(listing.title, style = type.headlineMedium, fontWeight = FontWeight.Bold)
@@ -242,18 +246,18 @@ private fun DetailContent(
                 val instructions = state.pickupInstructions
                 if (instructions != null && (instructions.text != null || instructions.loadFailed)) {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                        Text("Pickup instructions", style = type.titleMedium)
+                        Text(stringResource(R.string.detail_pickup_instructions), style = type.titleMedium)
                         instructions.text?.let {
                             Text(it, style = type.bodyMedium, color = colors.onSurfaceVariant)
                         }
                         if (instructions.loadFailed) {
-                            Text("Could not load pickup instructions.", color = colors.error)
-                            TextButton(onClick = onRetryInstructions) { Text("Try again") }
+                            Text(stringResource(R.string.detail_instructions_load_error), color = colors.error)
+                            TextButton(onClick = onRetryInstructions) { Text(stringResource(R.string.common_retry)) }
                         }
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                    Text("Description", style = type.titleMedium)
+                    Text(stringResource(R.string.common_description), style = type.titleMedium)
                     Text(listing.description, style = type.bodyMedium, color = colors.onSurfaceVariant)
                 }
             }
@@ -278,28 +282,33 @@ private fun ListingPickupInfo(
     OutlinedCard(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("Pickup details", style = type.titleMedium)
+            Text(stringResource(R.string.common_pickup_details), style = type.titleMedium)
             PickupInfo(Icons.Outlined.Schedule) {
-                Text(state.pickupWindowLabel, style = type.bodyLarge)
+                val todayLabel = stringResource(R.string.common_today)
+                val tomorrowLabel = stringResource(R.string.common_tomorrow)
+                val window = if (listing.pickupEndMillis == Long.MAX_VALUE) listing.pickupWindow
+                else listing.detailPickupWindowLabel(state.now, todayLabel, tomorrowLabel)
+                Text(window, style = type.bodyLarge)
             }
             HorizontalDivider()
             PickupInfo(Icons.Outlined.LocationOn) {
                 Text(address ?: listing.area, style = type.bodyLarge)
                 if (listing.distanceKm != null) {
-                    Text("Approx. ${listing.formattedDistance} away", color = colors.onSurfaceVariant)
+                    val distance = stringResource(R.string.detail_distance_format, listing.distanceKm)
+                    Text(stringResource(R.string.detail_approx_distance, distance), color = colors.onSurfaceVariant)
                 }
             }
             if (address != null) {
                 TextButton(onClick = { onOpenInMaps(address) }) {
-                    Text("Open in Maps")
+                    Text(stringResource(R.string.common_open_in_maps))
                     Spacer(Modifier.width(Spacing.xs))
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
                 }
             } else if (access != AccountAccess.Business || state.isClaimed) {
                 Text(when {
-                    !state.isClaimed -> "Reserve this listing to see the exact pickup address."
-                    access == AccountAccess.Business -> "See the exact address in Existing pickups."
-                    else -> "See the exact address in Activity."
+                    !state.isClaimed -> stringResource(R.string.detail_reserve_to_see_address)
+                    access == AccountAccess.Business -> stringResource(R.string.detail_business_see_address)
+                    else -> stringResource(R.string.detail_seeker_see_address)
                 }, style = type.bodySmall, color = colors.onSurfaceVariant)
             }
         }
@@ -321,6 +330,7 @@ fun DetailRoute(
 ) {
     TrackScreenView("listing_detail")
     val context = LocalContext.current
+    val noMapsApp = stringResource(R.string.common_no_maps_app)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.onResume()
         val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
@@ -358,7 +368,7 @@ fun DetailRoute(
             try {
                 context.startActivity(Intent(Intent.ACTION_VIEW, uri))
             } catch (_: ActivityNotFoundException) {
-                Toast.makeText(context, "No maps app is available on this device.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, noMapsApp, Toast.LENGTH_SHORT).show()
             }
         },
         onRegisterUser = onRegisterUser,
@@ -379,7 +389,7 @@ private fun DetailLoading(modifier: Modifier = Modifier) {
 
 @Composable
 private fun DetailError(
-    message: String,
+    message: UiText,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -388,8 +398,8 @@ private fun DetailError(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(message)
-        PrimaryButton(onClick = onRetry) { Text("Try again") }
+        Text(message.asString())
+        PrimaryButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
     }
 }
 
@@ -436,7 +446,7 @@ private fun DetailScreenLoadingPreview() {
 @Preview(showBackground = true)
 @Composable
 private fun DetailScreenErrorPreview() {
-    DetailPreviewContent(DetailUiState.Error("Could not load listing"))
+    DetailPreviewContent(DetailUiState.Error(UiText.res(R.string.detail_load_error)))
 }
 
 @Preview(showBackground = true)

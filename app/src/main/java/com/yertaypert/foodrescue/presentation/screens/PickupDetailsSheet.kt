@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
@@ -58,7 +60,7 @@ internal fun PickupDetailsSheet(
                 .padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            SheetHeader("Pickup details", "Close pickup details", onDismiss, enabled = !cancelling)
+            SheetHeader(stringResource(R.string.pickup_details_title), stringResource(R.string.pickup_details_close), onDismiss, enabled = !cancelling)
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 ReservationBadge(reservation.status)
                 Text(reservation.title, style = type.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -66,7 +68,7 @@ internal fun PickupDetailsSheet(
             }
             PickupCodePanel(state.pickupCodes[id], onRetryCode)
             PickupInfo(Icons.Outlined.Schedule) {
-                Text("Pickup time", style = type.labelLarge)
+                Text(stringResource(R.string.common_pickup_time), style = type.labelLarge)
                 Text(pickupWindowLabel(reservation.pickupStartMillis, reservation.pickupEndMillis))
                 if (showCountdown) Text(reservation.activityCountdownLabel(state.now), style = type.labelLarge)
             }
@@ -88,11 +90,11 @@ internal fun PickupDetailsSheet(
                 ) {
                     Icon(Icons.Outlined.Map, null)
                     Spacer(Modifier.width(Spacing.sm))
-                    Text("Open in Maps")
+                    Text(stringResource(R.string.common_open_in_maps))
                 }
-                if (mapsUnavailable) Text("No maps app is available. Use the pickup address above.")
+                if (mapsUnavailable) Text(stringResource(R.string.common_maps_unavailable))
                 TextButton(onClick = { confirming = true }, enabled = state.cancellingId == null) {
-                    Text("Cancel reservation", color = colors.error)
+                    Text(stringResource(R.string.pickup_cancel_reservation), color = colors.error)
                 }
             }
         }
@@ -100,23 +102,23 @@ internal fun PickupDetailsSheet(
     if (confirming) {
         AlertDialog(
             onDismissRequest = { if (!cancelling) confirming = false },
-            title = { Text("Cancel pickup?") },
+            title = { Text(stringResource(R.string.pickup_cancel_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text("Your reservation for ${reservation.title} will be released.")
+                    Text(stringResource(R.string.pickup_cancel_body, reservation.title))
                     if (state.cancellationErrorId == id) {
-                        Text("Could not cancel. Try again.", color = colors.error)
+                        Text(stringResource(R.string.pickup_cancel_error), color = colors.error)
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = onCancel, enabled = !cancelling) {
-                    Text(if (cancelling) "Cancelling…" else "Yes, cancel pickup", color = colors.error)
+                    Text(stringResource(if (cancelling) R.string.pickup_cancelling else R.string.pickup_cancel_confirm), color = colors.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirming = false }, enabled = !cancelling) {
-                    Text("Keep reservation")
+                    Text(stringResource(R.string.pickup_keep_reservation))
                 }
             }
         )
@@ -136,7 +138,7 @@ private fun PickupCodePanel(state: PickupCodeState?, retry: () -> Unit) {
         Column(Modifier.fillMaxWidth().padding(Spacing.md),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("Pickup code", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.pickup_code), style = MaterialTheme.typography.labelLarge)
             when (state) {
                 is PickupCodeState.Ready -> {
                     BasicText(
@@ -152,11 +154,11 @@ private fun PickupCodePanel(state: PickupCodeState?, retry: () -> Unit) {
                             maxFontSize = MaterialTheme.typography.displayMedium.fontSize),
                         maxLines = 1
                     )
-                    Text("Show or tell this code to the giver when you collect the food.",
+                    Text(stringResource(R.string.pickup_code_hint),
                         textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
                 }
-                PickupCodeState.Error -> PickupError("Could not load your pickup code.", retry)
-                else -> Text("Loading pickup code…")
+                PickupCodeState.Error -> PickupError(stringResource(R.string.pickup_code_load_error), retry)
+                else -> Text(stringResource(R.string.pickup_code_loading))
             }
         }
     }

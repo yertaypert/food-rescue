@@ -8,7 +8,11 @@ import com.yertaypert.foodrescue.domain.repository.AuthError
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.AuthResult
 import com.yertaypert.foodrescue.domain.repository.UserProfileRepository
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.presentation.util.AuthValidation
+import com.yertaypert.foodrescue.presentation.util.PendingProfileSaver
+import com.yertaypert.foodrescue.presentation.util.ProfileSaveOutcome
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.presentation.util.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -28,6 +32,7 @@ class SignUpViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(SignUpUiState())
     val uiState: StateFlow<SignUpUiState> = _uiState.asStateFlow()
+    private val profileSaver = PendingProfileSaver(authRepository, userProfileRepository)
 
     fun onNameChange(value: String) = _uiState.update {
         if (it.profileSavePending) it else it.copy(name = value, nameError = null, submitError = null)
@@ -41,12 +46,10 @@ class SignUpViewModel @Inject constructor(
         if (it.profileSavePending) it else it.copy(password = value, passwordError = null, submitError = null)
     }
 
-    private var pendingProfile: UserProfile? = null
-
     fun onSubmit() {
         val state = _uiState.value
         if (state.isSubmitting) return
-        if (pendingProfile != null) {
+        if (profileSaver.pending != null) {
             _uiState.update { it.copy(isSubmitting = true, submitError = null) }
             viewModelScope.launch { savePendingProfile() }
             return
@@ -54,9 +57,9 @@ class SignUpViewModel @Inject constructor(
 
         val name = state.name.trim()
         val email = state.email.trim()
-        val nameError = AuthValidation.nameError(name)
-        val emailError = AuthValidation.emailError(email)
-        val passwordError = AuthValidation.signUpPasswordError(state.password)
+        val nameError = AuthValidation.nameError(name)?.let { UiText.res(it) }
+        val emailError = AuthValidation.emailError(email)?.let { UiText.res(it) }
+        val passwordError = AuthValidation.signUpPasswordError(state.password)?.let { UiText.res(it) }
         if (nameError != null || emailError != null || passwordError != null) {
             _uiState.update {
                 it.copy(
@@ -79,14 +82,14 @@ class SignUpViewModel @Inject constructor(
             }
             when (result) {
                 AuthResult.Success -> {
-                    pendingProfile = authRepository.currentUserId?.let { uid ->
+                    profileSaver.remember(authRepository.currentUserId?.let { uid ->
                         UserProfile(
                             uid = uid,
                             email = email,
                             accountType = AccountType.USER,
                             displayName = name
                         )
-                    }
+                    })
                     savePendingProfile()
                 }
                 is AuthResult.Error -> _uiState.update {
@@ -99,21 +102,17 @@ class SignUpViewModel @Inject constructor(
     fun consumeAccountCreated() = _uiState.update { it.copy(isAccountCreated = false) }
 
     private suspend fun savePendingProfile() {
-        val profile = pendingProfile
-        val saved = profile != null && authRepository.currentUserId == profile.uid &&
-            userProfileRepository.saveProfile(profile)
-        if (saved) pendingProfile = null
+        val outcome = profileSaver.save()
         _uiState.update {
             it.copy(
                 password = "",
                 isSubmitting = false,
-                isAccountCreated = saved,
-                profileSavePending = !saved && profile != null,
-                submitError = when {
-                    saved -> null
-                    profile == null || authRepository.currentUserId != profile.uid ->
-                        "Sign in again to check your account."
-                    else -> "Your account was created. Try saving your profile again."
+                isAccountCreated = outcome == ProfileSaveOutcome.Saved,
+                profileSavePending = outcome == ProfileSaveOutcome.Retry,
+                submitError = when (outcome) {
+                    ProfileSaveOutcome.Saved -> null
+                    ProfileSaveOutcome.SignInAgain -> UiText.res(R.string.auth_profile_sign_in_again)
+                    ProfileSaveOutcome.Retry -> UiText.res(R.string.auth_profile_retry_save)
                 }
             )
         }

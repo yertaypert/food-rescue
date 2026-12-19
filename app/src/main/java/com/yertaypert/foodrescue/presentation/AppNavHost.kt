@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -147,21 +149,21 @@ fun AppNavHost(target: NotificationTarget?, onNotificationHandled: () -> Unit) {
                         selected = route == Routes.FEED,
                         onClick = { openTab(Routes.FEED) },
                         icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
-                        label = { Text("Feed") }
+                        label = { Text(stringResource(R.string.nav_feed)) }
                     )
                     if (isBusiness) {
                         NavigationBarItem(
                             selected = route == Routes.MY_LISTINGS,
                             onClick = { openTab(Routes.MY_LISTINGS) },
                             icon = { Icon(Icons.Outlined.Storefront, contentDescription = null) },
-                            label = { Text("My Listings") }
+                            label = { Text(stringResource(R.string.nav_my_listings)) }
                         )
                     } else {
                         NavigationBarItem(
                             selected = route == Routes.CLAIMS,
                             onClick = ::openActivity,
                             icon = { Icon(Icons.Outlined.Checklist, contentDescription = null) },
-                            label = { Text("Activity") }
+                            label = { Text(stringResource(R.string.nav_activity)) }
                         )
                     }
                 }

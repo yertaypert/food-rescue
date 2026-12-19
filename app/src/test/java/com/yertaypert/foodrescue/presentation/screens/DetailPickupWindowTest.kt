@@ -48,18 +48,18 @@ class DetailPickupWindowTest {
         )
         assertEquals(
             "16 Dec 23:30 – Today 00:30",
-            overnight.detailPickupWindowLabel(millis("2026-12-17T00:05"), zone)
+            overnight.detailPickupWindowLabel(millis("2026-12-17T00:05"), "Today", "Tomorrow", zone)
         )
     }
 
     @Test
     fun retainsTheSampleWindowWhenTimestampsAreMissing() {
-        assertEquals(listing.pickupWindow, listing.detailPickupWindowLabel(now, zone))
+        assertEquals(listing.pickupWindow, listing.detailPickupWindowLabel(now, "Today", "Tomorrow", zone))
     }
 
     private fun label(start: String, end: String) =
         listing.copy(pickupStartMillis = millis(start), pickupEndMillis = millis(end))
-            .detailPickupWindowLabel(now, zone)
+            .detailPickupWindowLabel(now, "Today", "Tomorrow", zone)
 
     private fun millis(localDateTime: String) =
         LocalDateTime.parse(localDateTime).atZone(zone).toInstant().toEpochMilli()

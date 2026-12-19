@@ -1,4 +1,7 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.asString
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
@@ -50,7 +53,7 @@ internal fun EditListingScreen(
     onSave: () -> Unit
 ) {
     val saving = (state as? EditListingUiState.Form)?.saving == true
-    PickupScaffold("Edit listing", if (saving) null else onBack) { padding ->
+    PickupScaffold(stringResource(R.string.edit_listing_title), if (saving) null else onBack) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState())
                 .padding(Spacing.md),
@@ -59,27 +62,27 @@ internal fun EditListingScreen(
             when (state) {
                 EditListingUiState.Loading, EditListingUiState.Saved ->
                     CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-                EditListingUiState.Error -> PickupError("Could not load this listing.", onRetry)
+                EditListingUiState.Error -> PickupError(stringResource(R.string.edit_listing_load_error), onRetry)
                 EditListingUiState.Unavailable -> {
-                    Text("This listing changed or is no longer available to edit.")
-                    PrimaryButton(onClick = onBack) { Text("Back to My Listings") }
+                    Text(stringResource(R.string.edit_listing_unavailable))
+                    PrimaryButton(onClick = onBack) { Text(stringResource(R.string.edit_listing_back)) }
                 }
                 is EditListingUiState.Form -> {
                     val zone = ZoneId.systemDefault()
-                    FormSection("Food details") {
+                    FormSection(stringResource(R.string.common_food_details)) {
                         FoodDetailsFields(state.title, state.description, state.category, !saving,
                             onTitle, onDescription, onCategory)
                     }
-                    FormSection("Pickup time") {
+                    FormSection(stringResource(R.string.common_pickup_time)) {
                         PickupWindowEditor(state.selection(zone),
                             LocalDateTime.ofInstant(Instant.ofEpochMilli(state.now), zone), !saving, onPickup)
                     }
-                    Text("The photo, pickup address and instructions will stay the same.",
+                    Text(stringResource(R.string.edit_listing_fixed_note),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    state.error?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
                     PrimaryButton(onClick = onSave, enabled = !saving && state.changed,
                         modifier = Modifier.fillMaxWidth()) {
-                        Text(if (saving) "Saving…" else "Save changes")
+                        Text(stringResource(if (saving) R.string.common_saving else R.string.common_save_changes))
                     }
                 }
             }

@@ -1,4 +1,8 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.asString
+import com.yertaypert.foodrescue.presentation.util.businessTypeLabel
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -34,10 +38,10 @@ fun EditProfileRoute(
     if (current != null) {
         EditProfileScreen(current, viewModel::edit, viewModel::save, onBack)
     } else {
-        PickupScaffold("Edit profile", onBack) { padding ->
+        PickupScaffold(stringResource(R.string.profile_edit_title), onBack) { padding ->
             Box(Modifier.padding(padding).padding(Spacing.md)) {
                 if (source.loading) CircularProgressIndicator()
-                else PickupError("Could not load your profile.", profile::retry)
+                else PickupError(stringResource(R.string.profile_load_error), profile::retry)
             }
         }
     }
@@ -52,25 +56,25 @@ fun EditProfileScreen(
     onBack: () -> Unit
 ) {
     val profile = state.original
-    PickupScaffold("Edit profile", onBack) { padding ->
+    PickupScaffold(stringResource(R.string.profile_edit_title), onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).imePadding()
             .verticalScroll(rememberScrollState()).padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             if (profile.business) {
                 Text(profile.name, style = MaterialTheme.typography.titleLarge)
-                Text(profile.approvalLabel, style = MaterialTheme.typography.labelLarge)
+                Text(profile.approvalLabel.asString(), style = MaterialTheme.typography.labelLarge)
             }
             Text(profile.email, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (profile.business) {
                 var expanded by remember { mutableStateOf(false) }
                 ExposedDropdownMenuBox(expanded, onExpandedChange = { expanded = it && !state.saving }) {
-                    OutlinedTextField(value = state.type, onValueChange = {}, readOnly = true,
+                    OutlinedTextField(value = businessTypeLabel(state.type), onValueChange = {}, readOnly = true,
                         modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                        label = { Text("Business type") }, enabled = !state.saving,
+                        label = { Text(stringResource(R.string.business_type_label)) }, enabled = !state.saving,
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) })
                     ExposedDropdownMenu(expanded, onDismissRequest = { expanded = false }) {
                         BUSINESS_TYPES.forEach { type ->
-                            DropdownMenuItem(text = { Text(type) }, onClick = {
+                            DropdownMenuItem(text = { Text(businessTypeLabel(type)) }, onClick = {
                                 onEdit(state.copy(type = type))
                                 expanded = false
                             })
@@ -78,18 +82,18 @@ fun EditProfileScreen(
                     }
                 }
                 OutlinedTextField(value = state.address, onValueChange = { onEdit(state.copy(address = it)) },
-                    label = { Text("Registration address") }, enabled = !state.saving,
+                    label = { Text(stringResource(R.string.registration_address_label)) }, enabled = !state.saving,
                     modifier = Modifier.fillMaxWidth(), isError = state.address.isBlank())
-                Text("Changing this address won’t change your pickup locations.",
+                Text(stringResource(R.string.profile_change_address_note),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 OutlinedTextField(value = state.name, onValueChange = { onEdit(state.copy(name = it)) },
-                    label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.common_name)) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     enabled = !state.saving, isError = state.name.isBlank())
             }
-            (state.fieldError ?: state.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            (state.fieldError ?: state.error)?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
             PrimaryButton(onClick = onSave, enabled = state.canSave, modifier = Modifier.fillMaxWidth()) {
-                Text(if (state.saving) "Saving…" else "Save changes")
+                Text(stringResource(if (state.saving) R.string.common_saving else R.string.common_save_changes))
             }
         }
     }

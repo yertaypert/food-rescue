@@ -1,4 +1,10 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.UiText
+import com.yertaypert.foodrescue.presentation.util.asString
+import com.yertaypert.foodrescue.presentation.util.displayTitle
+import com.yertaypert.foodrescue.presentation.util.labelRes
 
 import android.graphics.Bitmap
 import android.widget.Toast
@@ -161,7 +167,7 @@ fun NewListingRoute(userId: String, onBack: () -> Unit, viewModel: MyListingsVie
             onBack()
         }
     }
-    PickupScaffold("New listing", onBack) { padding ->
+    PickupScaffold(stringResource(R.string.mylistings_new_listing), onBack) { padding ->
         ListingForm(state, selected, photo, onChoosePhoto = { showSources = true },
             onRemovePhoto = photos::remove, onChooseAddress = { showAddresses = true },
             onPublish = viewModel::publish, onPickupChange = viewModel::clearExpiredPickupError,
@@ -197,21 +203,21 @@ internal fun PhotoSourceSheetContent(
             .padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
-        SheetHeader("Food photo", "Close photo options", onDismiss,
-            subtitle = "Choose where to get the photo.")
+        SheetHeader(stringResource(R.string.mylistings_photo_sheet_title), stringResource(R.string.mylistings_photo_sheet_close), onDismiss,
+            subtitle = stringResource(R.string.mylistings_photo_sheet_subtitle))
         PhotoSourceOption(
-            title = "Take photo",
-            subtitle = "Use your camera to capture the food.",
+            title = stringResource(R.string.mylistings_take_photo),
+            subtitle = stringResource(R.string.mylistings_take_photo_subtitle),
             icon = Icons.Outlined.CameraAlt,
             onClick = onTakePhoto
         )
         PhotoSourceOption(
-            title = "Choose from gallery",
-            subtitle = "Pick an existing photo from your device.",
+            title = stringResource(R.string.mylistings_choose_gallery),
+            subtitle = stringResource(R.string.mylistings_choose_gallery_subtitle),
             icon = Icons.Outlined.PhotoLibrary,
             onClick = onChooseGallery
         )
-        TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text("Cancel") }
+        TextButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.common_cancel)) }
     }
 }
 
@@ -306,9 +312,9 @@ internal fun ColumnScope.BusinessAddressBookContent(
 ) {
     val colors = MaterialTheme.colorScheme
     val selecting = onSelect != null
-    SheetHeader("Pickup addresses", "Close pickup addresses", onDismiss,
+    SheetHeader(stringResource(R.string.mylistings_pickup_addresses_title), stringResource(R.string.mylistings_pickup_addresses_close), onDismiss,
         modifier = Modifier.padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
-        subtitle = "Reuse these storefronts when posting a new listing.")
+        subtitle = stringResource(R.string.mylistings_pickup_addresses_subtitle))
     Column(
         Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.md),
@@ -321,13 +327,13 @@ internal fun ColumnScope.BusinessAddressBookContent(
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 CircularProgressIndicator()
-                Text("Loading pickup addresses…", style = MaterialTheme.typography.bodyMedium,
+                Text(stringResource(R.string.mylistings_loading_addresses), style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant)
             }
             PickupAddressBookStatus.Unavailable -> PickupError(
-                "Could not connect to pickup addresses. Check your connection.", onRetry)
+                stringResource(R.string.mylistings_addresses_connection_error), onRetry)
             PickupAddressBookStatus.AccessDenied -> PickupError(
-                "This account cannot access pickup addresses. If you’re an approved business, contact the project administrator.",
+                stringResource(R.string.mylistings_addresses_access_denied),
                 onRetry)
             PickupAddressBookStatus.Ready -> if (state.addresses.isEmpty()) EmptyAddressBook()
         }
@@ -343,7 +349,7 @@ internal fun ColumnScope.BusinessAddressBookContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Outlined.ErrorOutline, contentDescription = null)
-                    Text(message, style = MaterialTheme.typography.bodyMedium)
+                    Text(message.asString(), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -372,15 +378,15 @@ internal fun ColumnScope.BusinessAddressBookContent(
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(Modifier.width(Spacing.sm))
-            Text("Add pickup address", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.mylistings_add_pickup_address), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
 
 @Composable
 private fun EmptyAddressBook() {
-    EmptyState("No pickup addresses yet",
-        "Add a storefront to reuse it on new listings.", EmptyArt.Address)
+    EmptyState(stringResource(R.string.mylistings_no_pickup_addresses_title),
+        stringResource(R.string.mylistings_no_pickup_addresses_body), EmptyArt.Address)
 }
 
 @Composable
@@ -424,27 +430,27 @@ private fun BusinessAddressRow(
                 )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                Text(address.title, style = MaterialTheme.typography.titleMedium,
+                Text(address.displayTitle(), style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (address.label.isNotBlank()) {
                     Text(address.location.displayName, style = MaterialTheme.typography.bodyMedium,
                         color = colors.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
-                if (selected) Text("Selected", style = MaterialTheme.typography.labelMedium,
+                if (selected) Text(stringResource(R.string.common_selected), style = MaterialTheme.typography.labelMedium,
                     color = colors.primary)
             }
             Box {
                 IconButton(onClick = { menu = true }, enabled = enabled) {
-                    Icon(Icons.Outlined.MoreVert, contentDescription = "Manage ${address.title}")
+                    Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.common_manage_address, address.displayTitle()))
                 }
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
-                        text = { Text("Edit") },
+                        text = { Text(stringResource(R.string.common_edit)) },
                         leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
                         onClick = { menu = false; onEdit() }
                     )
                     DropdownMenuItem(
-                        text = { Text("Remove") },
+                        text = { Text(stringResource(R.string.common_remove)) },
                         leadingIcon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null) },
                         onClick = { menu = false; confirmRemoval = true }
                     )
@@ -484,6 +490,7 @@ internal fun MyListingsScreen(
     val activeList = rememberLazyListState()
     val pastList = rememberLazyListState()
     val context = LocalContext.current
+    val itemUnavailable = stringResource(R.string.claims_item_unavailable)
     val ready = !state.loading && !state.loadError
     val canPublish = ready && state.approved
     var handled by rememberSaveable(targetId) { mutableStateOf(false) }
@@ -500,13 +507,13 @@ internal fun MyListingsScreen(
                 past = pastIndex >= 0
                 val index = if (past) pastIndex else activeIndex
                 (if (past) pastList else activeList).requestScrollToItem(index + 1)
-            } else Toast.makeText(context, "This item is no longer available.", Toast.LENGTH_SHORT).show()
+            } else Toast.makeText(context, itemUnavailable, Toast.LENGTH_SHORT).show()
             handled = true
         }
     }
-    PickupScaffold("My Listings", onBack = null, actions = {
+    PickupScaffold(stringResource(R.string.mylistings_title), onBack = null, actions = {
         if (canPublish) IconButton(onClick = onAddresses) {
-            Icon(Icons.Outlined.LocationOn, "Pickup addresses")
+            Icon(Icons.Outlined.LocationOn, stringResource(R.string.profile_pickup_addresses))
         }
     }, floatingActionButton = {
         if (canPublish) ExtendedFloatingActionButton(
@@ -515,15 +522,16 @@ internal fun MyListingsScreen(
         ) {
             Icon(Icons.Default.Add, null)
             Spacer(Modifier.width(Spacing.sm))
-            Text("New listing")
+            Text(stringResource(R.string.mylistings_new_listing))
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             PrimaryTabRow(selectedTabIndex = if (past) 1 else 0) {
                 Tab(selected = !past, onClick = { past = false }, text = {
-                    Text(if (ready) "Active (${state.active.size})" else "Active")
+                    Text(if (ready) stringResource(R.string.mylistings_active_count, state.active.size)
+                    else stringResource(R.string.mylistings_active))
                 })
-                Tab(selected = past, onClick = { past = true }, text = { Text("Past") })
+                Tab(selected = past, onClick = { past = true }, text = { Text(stringResource(R.string.mylistings_past)) })
             }
             val listings = if (past) state.past else state.active
             LazyColumn(
@@ -535,26 +543,26 @@ internal fun MyListingsScreen(
             ) {
                 when {
                     state.loading -> item { CircularProgressIndicator(Modifier.padding(Spacing.md)) }
-                    state.loadError -> item { PickupError("Could not load your listings.", onRetry) }
+                    state.loadError -> item { PickupError(stringResource(R.string.mylistings_load_error), onRetry) }
                     else -> {
                         // One header keeps inbox offsets stable as account actions change.
                         item {
                             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                 if (!state.approved) Text(
-                                    "Your business needs publishing approval before you can post a listing.",
+                                    stringResource(R.string.mylistings_approval_required),
                                     Modifier.padding(top = Spacing.md)
                                 )
                                 if (state.hasExistingPickups) TextButton(onClick = onExistingPickups) {
-                                    Text("Existing pickups")
+                                    Text(stringResource(R.string.mylistings_existing_pickups))
                                 }
-                                state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                                state.actionError?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
                             }
                         }
                         if (listings.isEmpty()) item {
-                            if (past) EmptyState("No past listings",
-                                "Picked up, withdrawn and expired listings will appear here.", EmptyArt.Completed)
-                            else EmptyState("No active listings",
-                                if (canPublish) "Tap New listing to share food for pickup." else null, EmptyArt.OpenBox)
+                            if (past) EmptyState(stringResource(R.string.mylistings_past_empty_title),
+                                stringResource(R.string.mylistings_past_empty_body), EmptyArt.Completed)
+                            else EmptyState(stringResource(R.string.mylistings_active_empty_title),
+                                if (canPublish) stringResource(R.string.mylistings_active_empty_body) else null, EmptyArt.OpenBox)
                         }
                         items(listings, key = { it.id }) { listing ->
                             LaunchedEffect(listing.id) { onLoadListingPickupAddress(listing.id, false) }
@@ -570,12 +578,12 @@ internal fun MyListingsScreen(
                                             OutlinedButton(enabled = !state.busy, onClick = { onEditListing(listing) }) {
                                                 Icon(Icons.Outlined.Edit, contentDescription = null)
                                                 Spacer(Modifier.width(Spacing.xs))
-                                                Text("Edit listing")
+                                                Text(stringResource(R.string.mylistings_edit_listing))
                                             }
                                         }
                                         TextButton(enabled = !state.busy, onClick = {
                                             pendingWithdrawalId = listing.id
-                                        }) { Text("Withdraw listing") }
+                                        }) { Text(stringResource(R.string.mylistings_withdraw_listing)) }
                                     }
                                 } else if (reservationId != null && listing.canConfirmPickup(state.now) &&
                                     state.pickupConfirmation?.let { it.reservationId == reservationId && it.error == null } != true
@@ -583,7 +591,7 @@ internal fun MyListingsScreen(
                                     PrimaryButton(enabled = !state.busy, onClick = {
                                         onOpenConfirmation()
                                         pendingReservationId = reservationId
-                                    }) { Text("Confirm pickup") }
+                                    }) { Text(stringResource(R.string.mylistings_confirm_pickup)) }
                                 }
                             }
                         }
@@ -596,11 +604,11 @@ internal fun MyListingsScreen(
     if (withdrawal != null) {
         AlertDialog(
             onDismissRequest = { pendingWithdrawalId = null },
-            title = { Text("Withdraw listing?") },
-            text = { Text("${withdrawal.title} will be removed from the feed.") },
+            title = { Text(stringResource(R.string.mylistings_withdraw_title)) },
+            text = { Text(stringResource(R.string.mylistings_withdraw_body, withdrawal.title)) },
             confirmButton = {
                 DestructiveDialogButtons(
-                    confirmLabel = "Withdraw",
+                    confirmLabel = stringResource(R.string.mylistings_withdraw_confirm),
                     confirmEnabled = !state.busy,
                     onConfirm = {
                         pendingWithdrawalId = null
@@ -637,16 +645,17 @@ private fun Listing.canConfirmPickup(now: Long) =
 @Composable
 private fun ConfirmPickupDialog(
     busy: Boolean,
-    error: String?,
+    error: UiText?,
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     var code by remember { mutableStateOf("") }
+    val pickupCodeDescription = stringResource(R.string.mylistings_pickup_code)
     val focus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text("Confirm pickup") },
+        title = { Text(stringResource(R.string.mylistings_confirm_pickup)) },
         text = {
             LaunchedEffect(error, busy) {
                 if (!busy) {
@@ -656,7 +665,7 @@ private fun ConfirmPickupDialog(
             }
             Column(Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text("Enter the six-digit code from the seeker’s Pickup details.")
+                Text(stringResource(R.string.mylistings_confirm_pickup_hint))
                 BasicTextField(
                     // Keep the cursor aligned with the next box even after tapping the row.
                     value = TextFieldValue(code, selection = TextRange(code.length)),
@@ -666,7 +675,7 @@ private fun ConfirmPickupDialog(
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth().focusRequester(focus)
                         .onFocusChanged { focused = it.isFocused }
-                        .semantics { contentDescription = "Pickup code" },
+                        .semantics { contentDescription = pickupCodeDescription },
                     decorationBox = { input ->
                         Box {
                             Row(Modifier.fillMaxWidth().clearAndSetSemantics {},
@@ -689,15 +698,15 @@ private fun ConfirmPickupDialog(
                         }
                     }
                 )
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                error?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
             }
         },
         confirmButton = {
             TextButton(enabled = !busy && code.length == 6, onClick = { onConfirm(code) }) {
-                Text(if (busy) "Confirming…" else "Confirm")
+                Text(stringResource(if (busy) R.string.mylistings_confirming else R.string.mylistings_confirm))
             }
         },
-        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text("Cancel") } }
+        dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) } }
     )
 }
 
@@ -723,8 +732,8 @@ internal fun PhotoField(
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text("Food photo (optional)", style = MaterialTheme.typography.titleSmall)
-            Text("Anyone can see this photo. Show only the food.",
+            Text(stringResource(R.string.mylistings_photo_section), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.mylistings_photo_note),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
         if (photo.preview != null) {
@@ -734,7 +743,7 @@ internal fun PhotoField(
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    photo.preview.asImageBitmap(), "Food photo preview",
+                    photo.preview.asImageBitmap(), stringResource(R.string.common_food_photo_preview),
                     Modifier.matchParentSize(), contentScale = ContentScale.Crop
                 )
                 if (photo.processing) {
@@ -752,14 +761,14 @@ internal fun PhotoField(
                         modifier = Modifier.align(Alignment.TopEnd).padding(Spacing.sm)
                     ) {
                         Icon(
-                            Icons.Outlined.DeleteOutline, "Remove photo",
+                            Icons.Outlined.DeleteOutline, stringResource(R.string.common_remove_photo),
                             Modifier.padding(Spacing.sm + Spacing.xs), tint = colors.onSurface
                         )
                     }
                 }
             }
             if (photo.processing) {
-                Text("Preparing photo…", style = MaterialTheme.typography.bodyMedium,
+                Text(stringResource(R.string.common_photo_preparing), style = MaterialTheme.typography.bodyMedium,
                     color = colors.onSurfaceVariant)
             } else {
                 OutlinedButton(
@@ -770,7 +779,7 @@ internal fun PhotoField(
                 ) {
                     Icon(Icons.Outlined.AddAPhoto, contentDescription = null)
                     Spacer(Modifier.width(Spacing.sm))
-                    Text("Replace photo")
+                    Text(stringResource(R.string.mylistings_replace_photo))
                 }
             }
         } else {
@@ -787,7 +796,7 @@ internal fun PhotoField(
                     if (photo.processing) {
                         CircularProgressIndicator()
                         Spacer(Modifier.height(Spacing.sm))
-                        Text("Preparing photo…", style = MaterialTheme.typography.bodyMedium,
+                        Text(stringResource(R.string.common_photo_preparing), style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant)
                     } else {
                         Box(
@@ -800,7 +809,7 @@ internal fun PhotoField(
                         }
                         Spacer(Modifier.height(Spacing.sm))
                         Text(
-                            "Add a photo of the food",
+                            stringResource(R.string.mylistings_add_photo_prompt),
                             style = MaterialTheme.typography.bodyMedium,
                             color = colors.onSurfaceVariant,
                             textAlign = TextAlign.Center
@@ -817,7 +826,7 @@ internal fun PhotoField(
                 ) {
                     Icon(Icons.Outlined.CameraAlt, contentDescription = null)
                     Spacer(Modifier.width(Spacing.sm))
-                    Text("Add photo")
+                    Text(stringResource(R.string.common_add_photo))
                 }
             }
         }
@@ -833,7 +842,7 @@ internal fun PhotoField(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Outlined.ErrorOutline, contentDescription = null)
-                    Text(message, style = MaterialTheme.typography.bodyMedium)
+                    Text(message.asString(), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -851,12 +860,15 @@ internal fun FoodDetailsFields(
     onCategory: (Category) -> Unit
 ) {
     OutlinedTextField(title, onTitle, Modifier.fillMaxWidth(), enabled = enabled,
-        label = { Text("Food name") }, singleLine = true)
+        label = { Text(stringResource(R.string.mylistings_food_name)) }, singleLine = true)
     OutlinedTextField(description, onDescription, Modifier.fillMaxWidth(), enabled = enabled,
-        label = { Text("Description") }, minLines = 2)
-    CategorySelector("Category", Category.entries.map { it.label }, category.label, onSelect = { label ->
-        if (enabled) onCategory(Category.entries.first { it.label == label })
-    })
+        label = { Text(stringResource(R.string.common_description)) }, minLines = 2)
+    val categoryLabels = Category.entries.map { stringResource(it.labelRes()) }
+    CategorySelector(stringResource(R.string.common_category), categoryLabels,
+        stringResource(category.labelRes()), onSelect = { label ->
+            val selected = categoryLabels.indexOf(label)
+            if (enabled && selected >= 0) onCategory(Category.entries[selected])
+        })
 }
 
 @Composable
@@ -886,24 +898,24 @@ internal fun ListingForm(
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         item {
-            FormSection("Food details") {
+            FormSection(stringResource(R.string.common_food_details)) {
                 PhotoField(photo, enabled, onChoosePhoto, onRemovePhoto)
                 FoodDetailsFields(title, description, category, enabled,
                     onTitle = { title = it }, onDescription = { description = it }, onCategory = { category = it })
             }
         }
         item {
-            FormSection("Pickup location") {
+            FormSection(stringResource(R.string.mylistings_pickup_location)) {
                 Column {
-                    Text("Pickup address", style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.common_pickup_address), style = MaterialTheme.typography.titleSmall)
                     address?.let { Text(it.location.displayName) }
                     Text(
-                        "Choose a customer-facing storefront. Anyone can see its address on the listing.",
+                        stringResource(R.string.mylistings_pickup_address_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     TextButton(onClick = onChooseAddress, enabled = enabled) {
-                        Text(if (address == null) "Choose pickup address" else "Change pickup address")
+                        Text(stringResource(if (address == null) R.string.mylistings_choose_pickup_address else R.string.mylistings_change_pickup_address))
                     }
                 }
                 OutlinedTextField(
@@ -911,14 +923,14 @@ internal fun ListingForm(
                     onValueChange = { pickupInstructions = it },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = enabled,
-                    label = { Text("Pickup instructions (optional)") },
-                    placeholder = { Text("Ask at the counter") },
+                    label = { Text(stringResource(R.string.mylistings_pickup_instructions)) },
+                    placeholder = { Text(stringResource(R.string.mylistings_instructions_placeholder)) },
                     supportingText = {
                         Text(
                             if (instructionsTooLong) {
-                                "Keep pickup instructions to $MAX_PICKUP_INSTRUCTIONS_LENGTH characters or fewer."
+                                stringResource(R.string.mylistings_instructions_length_error, MAX_PICKUP_INSTRUCTIONS_LENGTH)
                             } else {
-                                "Signed-in seekers can read this before reserving."
+                                stringResource(R.string.mylistings_instructions_note)
                             }
                         )
                     },
@@ -928,7 +940,7 @@ internal fun ListingForm(
             }
         }
         item {
-            FormSection("Pickup time") {
+            FormSection(stringResource(R.string.common_pickup_time)) {
                 PickupWindowEditor(
                     pickup, Instant.ofEpochMilli(state.now).atZone(ZoneId.systemDefault()).toLocalDateTime(),
                     enabled, onChange = {
@@ -940,8 +952,8 @@ internal fun ListingForm(
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                state.actionError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                if (!state.approved) Text("This account is no longer approved to publish.")
+                state.actionError?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
+                if (!state.approved) Text(stringResource(R.string.mylistings_not_approved))
                 PrimaryButton(modifier = Modifier.fillMaxWidth(), enabled = enabled && !photo.processing && address != null && pickup != null && !instructionsTooLong, onClick = {
                     val window = pickup
                     if (address != null && window != null) {
@@ -951,7 +963,7 @@ internal fun ListingForm(
                         if (result == PickupPublishResult.DeadlineExpired) pickup = null
                     }
                 }) {
-                    Text(if (state.busy) "Publishing…" else "Publish free listing")
+                    Text(stringResource(if (state.busy) R.string.mylistings_publishing else R.string.mylistings_publish))
                 }
             }
         }
@@ -1106,7 +1118,7 @@ private fun PhotoFieldErrorPreview() {
         Surface(color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().padding(Spacing.md)) {
                 PhotoField(
-                    PhotoDraft(error = "Could not read this photo. Try a different image."),
+                    PhotoDraft(error = UiText.res(R.string.photo_read_error)),
                     true, {}, {}
                 )
             }

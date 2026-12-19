@@ -1,4 +1,9 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.UiText
+import com.yertaypert.foodrescue.presentation.util.businessTypeLabel
+import com.yertaypert.foodrescue.presentation.util.businessTypeOptions
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
@@ -59,10 +64,10 @@ fun BusinessSignUpScreen(
         modifier = modifier.imePadding(),
         topBar = {
             TopAppBar(
-                title = { Text("Business sign-up") },
+                title = { Text(stringResource(R.string.business_signup_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 }
             )
@@ -72,7 +77,7 @@ fun BusinessSignUpScreen(
                 Column(modifier = Modifier.navigationBarsPadding()) {
                     HorizontalDivider()
                     AuthSubmitButton(
-                        text = if (uiState.profileSavePending) "Retry saving profile" else "Create business account",
+                        text = stringResource(if (uiState.profileSavePending) R.string.signup_retry_saving else R.string.business_signup_submit),
                         isLoading = uiState.isSubmitting,
                         onClick = onSubmit,
                         modifier = Modifier
@@ -96,42 +101,43 @@ fun BusinessSignUpScreen(
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             FormTextField(
-                label = "Business name",
+                label = stringResource(R.string.business_name_label),
                 value = uiState.businessName,
                 onValueChange = onBusinessNameChange,
-                placeholder = "Golden Crumb Bakery",
+                placeholder = stringResource(R.string.business_name_placeholder),
                 errorText = uiState.businessNameError,
                 imeAction = ImeAction.Next
             )
 
+            val typeOptions = businessTypeOptions()
             CategorySelector(
-                label = "Business type",
-                options = BUSINESS_TYPES,
-                selected = uiState.businessType,
-                onSelect = onBusinessTypeChange
+                label = stringResource(R.string.business_type_label),
+                options = typeOptions,
+                selected = businessTypeLabel(uiState.businessType),
+                onSelect = { label -> onBusinessTypeChange(BUSINESS_TYPES[typeOptions.indexOf(label)]) }
             )
 
             FormTextField(
-                label = "Registration address",
+                label = stringResource(R.string.registration_address_label),
                 value = uiState.address,
                 onValueChange = onAddressChange,
-                placeholder = "14 Baker Street",
+                placeholder = stringResource(R.string.registration_address_placeholder),
                 errorText = uiState.addressError,
                 imeAction = ImeAction.Next
             )
 
             FormTextField(
-                label = "Email",
+                label = stringResource(R.string.common_email),
                 value = uiState.email,
                 onValueChange = onEmailChange,
-                placeholder = "contact@goldencrumb.com",
+                placeholder = stringResource(R.string.business_email_placeholder),
                 errorText = uiState.emailError,
                 keyboardType = KeyboardType.Email,
                 imeAction = ImeAction.Next
             )
 
             FormTextField(
-                label = "Password",
+                label = stringResource(R.string.common_password),
                 value = uiState.password,
                 onValueChange = onPasswordChange,
                 isPassword = true,
@@ -143,8 +149,8 @@ fun BusinessSignUpScreen(
             FormErrorText(uiState.submitError)
 
             AuthFooter(
-                prompt = "Already have an account? ",
-                actionText = "Log in",
+                prompt = stringResource(R.string.signup_prompt),
+                actionText = stringResource(R.string.common_log_in),
                 onActionClick = onLogin
             )
         }
@@ -208,7 +214,7 @@ private fun BusinessSignUpScreenPreview() = previewBusinessSignUpScreen()()
 private fun BusinessSignUpScreenErrorPreview() = previewBusinessSignUpScreen(
     BusinessSignUpUiState(
         businessName = "Golden Crumb Bakery",
-        submitError = "An account with this email already exists. Try logging in instead."
+        submitError = UiText.res(R.string.auth_error_email_in_use)
     )
 )()
 

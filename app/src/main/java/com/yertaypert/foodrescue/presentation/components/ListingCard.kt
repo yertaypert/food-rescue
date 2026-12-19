@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -50,7 +52,11 @@ internal fun FeedCard(listing: Listing, onClick: () -> Unit, modifier: Modifier,
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                 Icon(Icons.Outlined.LocationOn, null, Modifier.size(16.dp), tint = colors.primary)
-                Text(listing.proximityLabel, style = type.labelMedium, color = colors.onSurface,
+                val proximity = listing.distanceKm?.let {
+                    stringResource(R.string.detail_approx_distance_value,
+                        stringResource(R.string.detail_distance_format, it))
+                } ?: listing.area
+                Text(proximity, style = type.labelMedium, color = colors.onSurface,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -68,7 +74,7 @@ internal fun FeedCountdown(minutes: Int, modifier: Modifier) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp))
-            Text("Ends in ${pickupDurationLabel(minutes)}",
+            Text(stringResource(R.string.feed_ends_in, pickupDurationLabel(minutes)),
                 style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         }
     }

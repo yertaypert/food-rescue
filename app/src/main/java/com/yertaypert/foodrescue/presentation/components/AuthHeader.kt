@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import android.content.res.Configuration
 import androidx.compose.foundation.background
@@ -69,7 +71,7 @@ fun AuthHeader(
 @Composable
 private fun AuthHeaderPreview() {
     FoodRescueTheme {
-        AuthHeader(icon = Icons.Outlined.Eco, subtitle = "Log in to claim or manage listings")
+        AuthHeader(icon = Icons.Outlined.Eco, subtitle = stringResource(R.string.auth_header_subtitle))
     }
 }
 
@@ -77,6 +79,6 @@ private fun AuthHeaderPreview() {
 @Composable
 private fun AuthHeaderDarkPreview() {
     FoodRescueTheme {
-        AuthHeader(icon = Icons.Outlined.Eco, subtitle = "Log in to claim or manage listings")
+        AuthHeader(icon = Icons.Outlined.Eco, subtitle = stringResource(R.string.auth_header_subtitle))
     }
 }

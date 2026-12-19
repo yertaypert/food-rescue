@@ -1,4 +1,7 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.asString
 
 import android.Manifest
 import android.app.Activity
@@ -37,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.location.SavedAddress
 import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.presentation.theme.Spacing
+import com.yertaypert.foodrescue.presentation.util.UiText
 import java.util.UUID
 
 @Composable
@@ -46,7 +50,7 @@ internal fun AddressPicker(
     onSave: (LocationData, String) -> Unit,
     onDismiss: () -> Unit,
     saving: Boolean = false,
-    saveError: String? = null,
+    saveError: UiText? = null,
     viewModel: AddressPickerViewModel = hiltViewModel()
 ) {
     val session = rememberSaveable { UUID.randomUUID().toString() }
@@ -92,8 +96,8 @@ internal fun AddressPicker(
                         Box(Modifier.fillMaxWidth().weight(1f)) {
                             if (mapFailed) {
                                 Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("The map could not load.")
-                                    TextButton(onClick = { attempt++; mapFailed = false }) { Text("Retry map") }
+                                    Text(stringResource(R.string.address_map_failed))
+                                    TextButton(onClick = { attempt++; mapFailed = false }) { Text(stringResource(R.string.address_retry_map)) }
                                 }
                             } else key(attempt) {
                                 AddressMap(
@@ -115,7 +119,7 @@ internal fun AddressPicker(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Surface(onClick = ::back, enabled = !saving, shape = CircleShape, shadowElevation = Spacing.xs) {
-                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, "Back", Modifier.padding(Spacing.sm + Spacing.xs))
+                                    Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.common_back), Modifier.padding(Spacing.sm + Spacing.xs))
                                 }
                                 Surface(
                                     onClick = { searching = true },
@@ -127,7 +131,7 @@ internal fun AddressPicker(
                                     Row(Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm + Spacing.xs),
                                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                         Icon(Icons.Outlined.Search, null)
-                                        Text("Search for an address", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(stringResource(R.string.address_search_placeholder), maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                 }
                             }
@@ -143,7 +147,7 @@ internal fun AddressPicker(
                             ) {
                                 Box(Modifier.padding(Spacing.sm + Spacing.xs)) {
                                     if (draft.locating) CircularProgressIndicator(Modifier.size(Spacing.lg))
-                                    else Icon(Icons.Outlined.MyLocation, "Center on current location")
+                                    else Icon(Icons.Outlined.MyLocation, stringResource(R.string.address_center_current))
                                 }
                             }
                             if (saving) Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.2f)) {}
@@ -176,7 +180,7 @@ private fun AddressPanel(
     draft: AddressDraft,
     business: Boolean,
     saving: Boolean,
-    saveError: String?,
+    saveError: UiText?,
     expanded: Boolean,
     onExpand: (Boolean) -> Unit,
     label: String,
@@ -218,11 +222,11 @@ private fun AddressPanel(
                 ),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (business) "Pickup address" else "Your address",
+                Text(stringResource(if (business) R.string.address_form_business else R.string.address_form_personal),
                     Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 IconButton(onClick = { expand(!expanded) }) {
-                    if (expanded) Icon(Icons.Outlined.ExpandMore, "Collapse address details")
-                    else Icon(Icons.Outlined.ExpandLess, "Expand address details")
+                    if (expanded) Icon(Icons.Outlined.ExpandMore, stringResource(R.string.address_collapse_details))
+                    else Icon(Icons.Outlined.ExpandLess, stringResource(R.string.address_expand_details))
                 }
             }
             Column(
@@ -230,40 +234,40 @@ private fun AddressPanel(
                 verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
                 when {
-                    draft.moving -> Text("Release the map to set the pin")
+                    draft.moving -> Text(stringResource(R.string.address_release_map))
                     draft.lookingUp -> LinearProgressIndicator(Modifier.fillMaxWidth())
                     draft.pinError != null -> {
-                        Text(draft.pinError, color = MaterialTheme.colorScheme.error)
-                        TextButton(onClick = onRetry) { Text("Retry lookup") }
+                        Text(draft.pinError.asString(), color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = onRetry) { Text(stringResource(R.string.address_retry_lookup)) }
                     }
-                    !draft.resolved -> Text("Search for an address in Almaty or move the map under the pin.")
+                    !draft.resolved -> Text(stringResource(R.string.address_search_prompt))
                     else -> {
                         if (draft.approximate) Text(
-                            if (business) "Approximate location. Enter the street and building number."
-                            else "Approximate location. Check the pin before saving.",
+                            stringResource(if (business) R.string.address_approximate_business
+                                else R.string.address_approximate_personal),
                             style = MaterialTheme.typography.bodyMedium
                         )
                         if (expanded) {
                             OutlinedTextField(draft.address, onAddress, Modifier.fillMaxWidth(), enabled = !saving,
-                                label = { Text(if (business) "Street and building number" else "Address") })
+                                label = { Text(stringResource(if (business) R.string.address_street_label else R.string.address_label)) })
                         } else Row(verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             Icon(Icons.Outlined.LocationOn, null, tint = MaterialTheme.colorScheme.primary)
-                            Text(draft.address.ifBlank { if (business) "Enter street and building number" else "Enter address" },
+                            Text(draft.address.ifBlank { stringResource(if (business) R.string.address_street_placeholder else R.string.address_enter_placeholder) },
                                 Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                             IconButton(onClick = { expand(true) }, enabled = !saving) {
-                                Icon(Icons.Outlined.Edit, "Edit address")
+                                Icon(Icons.Outlined.Edit, stringResource(R.string.address_edit))
                             }
                         }
                         draft.alias?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                     }
                 }
-                draft.locationError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                draft.locationError?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
                 if (draft.resolved && !draft.moving) {
                     AddressLabels(business, label, !saving, onLabel, custom, onCustom, onExpand)
                 }
-                saveError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                saveError?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
                 AddressCredits(usesGeoapify, map = true)
             }
             PrimaryButton(
@@ -271,7 +275,7 @@ private fun AddressPanel(
                 enabled = !saving && draft.canSave(business),
                 modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.sm)
             ) {
-                Text(if (saving) "Saving…" else "Confirm address", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(if (saving) R.string.common_saving else R.string.address_confirm), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
@@ -289,18 +293,21 @@ private fun AddressLabels(
     onExpand: (Boolean) -> Unit
 ) {
     if (!business) {
-        Text("Save as", style = MaterialTheme.typography.labelLarge)
+        Text(stringResource(R.string.address_save_as), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            listOf("Home" to Icons.Outlined.Home, "Work" to Icons.Outlined.WorkOutline,
-                "Other" to Icons.Outlined.LocationOn).forEach { (name, icon) ->
-                val other = name == "Other"
+            val homeLabel = stringResource(R.string.address_label_home)
+            val workLabel = stringResource(R.string.address_label_work)
+            val otherLabel = stringResource(R.string.address_label_other)
+            listOf(homeLabel to Icons.Outlined.Home, workLabel to Icons.Outlined.WorkOutline,
+                otherLabel to Icons.Outlined.LocationOn).forEach { (name, icon) ->
+                val other = name == otherLabel
                 FilterChip(
                     selected = if (other) custom else !custom && label.equals(name, true),
                     onClick = {
                         if (other) {
                             if (!custom) onLabel("")
                             onExpand(true)
-                        } else onLabel(name)
+                        } else onLabel(if (name == homeLabel) "Home" else "Work")
                         onCustom(other)
                     },
                     enabled = enabled,
@@ -313,6 +320,6 @@ private fun AddressLabels(
     if (business || custom) {
         OutlinedTextField(label, { if (it.length <= 60) onLabel(it) },
             Modifier.fillMaxWidth(), singleLine = true, enabled = enabled,
-            label = { Text(if (business) "Location name (optional)" else "Label (optional)") })
+            label = { Text(stringResource(if (business) R.string.address_location_name else R.string.address_label_optional)) })
     }
 }

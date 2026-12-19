@@ -2,8 +2,10 @@ package com.yertaypert.foodrescue.presentation.components
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.location.*
 import com.yertaypert.foodrescue.domain.model.LocationData
+import com.yertaypert.foodrescue.presentation.util.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +23,8 @@ internal data class AddressDraft(
     val moving: Boolean = false,
     val lookingUp: Boolean = false,
     val locating: Boolean = false,
-    val pinError: String? = null,
-    val locationError: String? = null,
+    val pinError: UiText? = null,
+    val locationError: UiText? = null,
     val cameraRequest: Int = 0
 ) {
     fun canSave(business: Boolean) = resolved && !moving && !lookingUp && !locating &&
@@ -34,7 +36,7 @@ internal data class AddressDraft(
 internal data class AddressResults(
     val loading: Boolean = false,
     val matches: List<AddressMatch> = emptyList(),
-    val error: String? = null
+    val error: UiText? = null
 )
 
 internal data class AddressPickerUiState(
@@ -95,7 +97,7 @@ class AddressPickerViewModel @Inject constructor(
         val query = input.trim()
         if (!manual && query.length < 3) return
         if (manual && query.none(Char::isDigit)) {
-            setResults(AddressResults(error = "Enter a street and building number."))
+            setResults(AddressResults(error = UiText.res(R.string.address_manual_requires_building)))
             return
         }
         searchJob = viewModelScope.launch {
@@ -105,14 +107,14 @@ class AddressPickerViewModel @Inject constructor(
                 val matches = if (manual) manualLookup.search(query) else search.suggest(query)
                 ensureActive()
                 setResults(
-                    if (matches.isEmpty()) AddressResults(error = "No matching address in Almaty.")
+                    if (matches.isEmpty()) AddressResults(error = UiText.res(R.string.address_no_match))
                     else AddressResults(matches = matches)
                 )
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 ensureActive()
-                setResults(AddressResults(error = "Address search is unavailable."))
+                setResults(AddressResults(error = UiText.res(R.string.address_search_unavailable)))
             }
         }
     }
@@ -155,13 +157,13 @@ class AddressPickerViewModel @Inject constructor(
                 val match = search.reverse(position.latitude, position.longitude)
                 ensureActive()
                 if (match == null) draft = draft.copy(lookingUp = false,
-                    pinError = "Move the pin to an address in Almaty.")
+                    pinError = UiText.res(R.string.address_pin_not_in_almaty))
                 else resolve(match, fromApproximate || match.approximate)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 ensureActive()
-                draft = draft.copy(lookingUp = false, pinError = "Could not look up this pin.")
+                draft = draft.copy(lookingUp = false, pinError = UiText.res(R.string.address_pin_lookup_failed))
             }
         }
     }
@@ -179,7 +181,7 @@ class AddressPickerViewModel @Inject constructor(
     }
 
     internal fun permissionDenied() {
-        draft = draft.copy(locationError = "Location permission is off. Search or move the map.")
+        draft = draft.copy(locationError = UiText.res(R.string.address_permission_off))
     }
 
     internal fun locate() {
@@ -190,8 +192,8 @@ class AddressPickerViewModel @Inject constructor(
             ensureActive()
             draft = draft.copy(locating = false)
             when (outcome) {
-                LocationOutcome.ServicesOff -> draft = draft.copy(locationError = "Turn on device location or search for an address.")
-                LocationOutcome.NoFix -> draft = draft.copy(locationError = "Location unavailable. Try again or search.")
+                LocationOutcome.ServicesOff -> draft = draft.copy(locationError = UiText.res(R.string.address_services_off))
+                LocationOutcome.NoFix -> draft = draft.copy(locationError = UiText.res(R.string.address_unavailable))
                 is LocationOutcome.Success -> {
                     draft = draft.copy(cameraRequest = draft.cameraRequest + 1)
                     reverse(PinPosition(outcome.data.latitude, outcome.data.longitude, 17.0))

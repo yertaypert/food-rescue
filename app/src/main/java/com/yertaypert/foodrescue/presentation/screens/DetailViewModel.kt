@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.analytics.AnalyticsLogger
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.Reservation
@@ -13,6 +14,7 @@ import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
 import com.yertaypert.foodrescue.domain.usecase.ReserveListingUseCase
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.presentation.util.pickupClock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -99,8 +101,8 @@ class DetailViewModel @Inject constructor(
                     it.copy(
                         isClaiming = false,
                         canReserve = !unavailable,
-                        claimError = if (unavailable) "This listing is no longer available."
-                        else "Could not reserve this listing. Check your connection and try again."
+                        claimError = if (unavailable) UiText.res(R.string.detail_claim_unavailable)
+                        else UiText.res(R.string.detail_claim_error)
                     )
                 }
                 return@launch
@@ -140,7 +142,7 @@ class DetailViewModel @Inject constructor(
                         val reservationId = current.activePickupId(listing, mine, now)
                         current.copy(
                             listing = listing.atTime(now),
-                            pickupWindowLabel = listing.detailPickupWindowLabel(now),
+                            now = now,
                             reservationId = reservationId,
                             claimError = current.claimError.takeIf { reservationId == null },
                             canReserve = reservationId == null && if (uid == null) {
@@ -153,7 +155,7 @@ class DetailViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Could not load listing $listingId", e)
-                _uiState.value = DetailUiState.Error("Could not load this listing. Try again.")
+                _uiState.value = DetailUiState.Error(UiText.res(R.string.detail_load_error))
             }
         }
     }

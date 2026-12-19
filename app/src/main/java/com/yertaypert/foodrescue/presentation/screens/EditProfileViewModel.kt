@@ -2,9 +2,11 @@ package com.yertaypert.foodrescue.presentation.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.UserProfileRepository
 import com.yertaypert.foodrescue.presentation.util.AuthValidation
+import com.yertaypert.foodrescue.presentation.util.UiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -18,18 +20,17 @@ data class EditProfileUiState(
     val type: String = original.profile?.businessType.orEmpty(),
     val address: String = original.profile?.address.orEmpty(),
     val saving: Boolean = false,
-    val error: String? = null,
+    val error: UiText? = null,
     val saved: Boolean = false
 ) {
     val changed get() = if (original.business) {
         type != original.profile?.businessType.orEmpty() || address.trim() != original.profile?.address.orEmpty()
     } else name.trim() != original.profile?.displayName.orEmpty()
 
-    val fieldError get() = when {
-        !original.business -> AuthValidation.nameError(name.trim())
-        type !in BUSINESS_TYPES -> "Choose a business type"
-        address.isBlank() -> "Enter the registration address"
-        else -> null
+    val fieldError: UiText? get() = when {
+        !original.business -> AuthValidation.nameError(name.trim())?.let { UiText.res(it) }
+        type !in BUSINESS_TYPES -> UiText.res(R.string.edit_profile_choose_business_type)
+        else -> AuthValidation.registrationAddressError(address)?.let { UiText.res(it) }
     }
     val canSave get() = changed && fieldError == null && !saving && !saved
 }
@@ -71,8 +72,8 @@ class EditProfileViewModel @Inject constructor(
                 throw e
             } catch (_: Exception) {
                 state.value = form.copy(error = if (nameSaved)
-                    "Name saved. Tap Save changes again to sync your sign-in profile."
-                else "Could not save changes. Check your connection and try again.")
+                    UiText.res(R.string.edit_profile_name_saved_sync_error)
+                else UiText.res(R.string.common_save_changes_connection_error))
             }
         }
     }

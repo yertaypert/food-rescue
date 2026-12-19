@@ -1,26 +1,35 @@
 package com.yertaypert.foodrescue.presentation.util
 
 import android.util.Patterns
+import androidx.annotation.StringRes
+import com.yertaypert.foodrescue.R
 
 object AuthValidation {
     const val MIN_PASSWORD_LENGTH = 6
 
-    fun nameError(name: String, emptyMessage: String = "Enter your name"): String? =
+    @StringRes
+    fun nameError(name: String, @StringRes emptyMessage: Int = R.string.auth_validation_enter_name): Int? =
         if (name.isBlank()) emptyMessage else null
 
-    fun emailError(email: String): String? = when {
-        email.isBlank() -> "Enter your email"
-        !Patterns.EMAIL_ADDRESS.matcher(email).matches() -> "Enter a valid email"
+    @StringRes
+    fun emailError(email: String): Int? = when {
+        email.isBlank() -> R.string.auth_validation_enter_email
+        !Patterns.EMAIL_ADDRESS.matcher(email).matches() -> R.string.auth_validation_invalid_email
         else -> null
     }
 
-    fun signUpPasswordError(password: String): String? = when {
-        password.isEmpty() -> "Enter a password"
-        password.length < MIN_PASSWORD_LENGTH ->
-            "Use at least $MIN_PASSWORD_LENGTH characters"
+    @StringRes
+    fun signUpPasswordError(password: String): Int? = when {
+        password.isEmpty() -> R.string.auth_validation_enter_password
+        password.length < MIN_PASSWORD_LENGTH -> R.string.auth_validation_password_too_short
         else -> null
     }
 
-    fun signInPasswordError(password: String): String? =
-        if (password.isEmpty()) "Enter your password" else null
+    @StringRes
+    fun signInPasswordError(password: String): Int? =
+        if (password.isEmpty()) R.string.auth_validation_enter_password else null
+
+    @StringRes
+    fun registrationAddressError(address: String): Int? =
+        if (address.isBlank()) R.string.auth_validation_enter_registration_address else null
 }

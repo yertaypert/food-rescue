@@ -1,4 +1,7 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.dayLabel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -67,9 +70,9 @@ fun NotificationsScreen(
     }
     Scaffold(topBar = {
         TopAppBar(
-            title = { Text("Notifications") },
+            title = { Text(stringResource(R.string.notifications_title)) },
             navigationIcon = {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back)) }
             }
         )
     }) { padding ->
@@ -77,8 +80,8 @@ fun NotificationsScreen(
             if (alertsDisabled) item {
                 Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.md),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("Android alerts are off", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = onEnable) { Text("Enable notifications") }
+                    Text(stringResource(R.string.notifications_alerts_off), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = onEnable) { Text(stringResource(R.string.notifications_enable)) }
                 }
             }
             when {
@@ -87,13 +90,13 @@ fun NotificationsScreen(
                         CircularProgressIndicator()
                     }
                 }
-                state.loadError -> item { PickupError("Could not load notifications.", onRetry) }
+                state.loadError -> item { PickupError(stringResource(R.string.notifications_load_error), onRetry) }
                 groups.isEmpty() -> item {
-                    EmptyState("You're all caught up", null, EmptyArt.Bell)
+                    EmptyState(stringResource(R.string.notifications_empty), null, EmptyArt.Bell)
                 }
                 else -> {
                     if (state.writeError) item {
-                        Text("Couldn't save read status. Try marking notifications again.",
+                        Text(stringResource(R.string.notifications_read_save_error),
                             Modifier.padding(Spacing.md), color = MaterialTheme.colorScheme.error)
                     }
                     groups.entries.forEachIndexed { index, (date, entries) ->
@@ -101,14 +104,14 @@ fun NotificationsScreen(
                             Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.md),
                                 verticalAlignment = Alignment.CenterVertically) {
                                 val label = when (date) {
-                                    today -> "Today"
-                                    today.minusDays(1) -> "Yesterday"
+                                    today -> stringResource(R.string.common_today)
+                                    today.minusDays(1) -> stringResource(R.string.common_yesterday)
                                     else -> date.format(dateFormat)
                                 }
                                 Text(label, Modifier.weight(1f).padding(vertical = Spacing.sm),
                                     style = MaterialTheme.typography.titleMedium)
                                 if (index == 0) TextButton(onClick = onMarkAll, enabled = state.unreadIds.isNotEmpty()) {
-                                    Text("Mark all as read")
+                                    Text(stringResource(R.string.notifications_mark_all_read))
                                 }
                             }
                         }
@@ -124,21 +127,23 @@ fun NotificationsScreen(
 
 @Composable
 private fun NotificationRow(entry: InboxNotification, zone: ZoneId, onClick: () -> Unit) {
-    val (icon, label) = when (entry.type) {
-        NotificationType.NewReservation -> Icons.Outlined.ShoppingBag to "New reservation"
-        NotificationType.Confirmed -> Icons.Outlined.EventAvailable to "Reservation confirmed"
-        NotificationType.Cancelled -> Icons.Outlined.Cancel to "Reservation cancelled"
-        NotificationType.Completed -> Icons.Outlined.CheckCircle to "Pickup completed"
-        NotificationType.Reminder -> Icons.Outlined.Alarm to "Pickup reminder"
-        NotificationType.Missed -> Icons.Outlined.EventBusy to "Pickup missed"
-        NotificationType.ListingExpired -> Icons.Outlined.HourglassEmpty to "Listing expired"
+    val (icon, labelRes) = when (entry.type) {
+        NotificationType.NewReservation -> Icons.Outlined.ShoppingBag to R.string.notification_type_new_reservation
+        NotificationType.Confirmed -> Icons.Outlined.EventAvailable to R.string.notification_type_confirmed
+        NotificationType.Cancelled -> Icons.Outlined.Cancel to R.string.notification_type_cancelled
+        NotificationType.Completed -> Icons.Outlined.CheckCircle to R.string.notification_type_completed
+        NotificationType.Reminder -> Icons.Outlined.Alarm to R.string.notification_type_reminder
+        NotificationType.Missed -> Icons.Outlined.EventBusy to R.string.notification_type_missed
+        NotificationType.ListingExpired -> Icons.Outlined.HourglassEmpty to R.string.notification_type_listing_expired
     }
+    val label = stringResource(labelRes)
+    val readState = stringResource(if (entry.isRead) R.string.notifications_state_read else R.string.notifications_state_unread)
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth()
             .background(if (entry.isRead) colors.surface else colors.primaryContainer.copy(alpha = 0.32f))
             .clickable(onClick = onClick)
-            .semantics { stateDescription = if (entry.isRead) "Read" else "Unread" }
+            .semantics { stateDescription = readState }
             .padding(Spacing.md),
         horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {

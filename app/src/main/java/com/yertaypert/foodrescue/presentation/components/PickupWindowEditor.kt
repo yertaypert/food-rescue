@@ -1,4 +1,7 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.dayLabel
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -78,21 +81,14 @@ internal fun firstScheduleMinute(date: LocalDate, now: LocalDateTime): Int? {
 private fun scheduleTime(minute: Int): LocalTime = LocalTime.of(minute / 60, minute % 60)
 
 private val timeLabel = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
-private val dateLabel = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-
-private fun LocalDate.dayLabel(today: LocalDate): String = when (this) {
-    today -> "Today"
-    today.plusDays(1) -> "Tomorrow"
-    else -> format(dateLabel)
-}
-
+@Composable
 private fun PickupWindowSelection.summary(today: LocalDate): String {
-    val day = end.toLocalDate().dayLabel(today)
+    val day = dayLabel(end.toLocalDate(), today)
     val time = end.format(timeLabel)
     return when {
-        start != null -> "$day, ${start.format(timeLabel)}–$time"
-        end.toLocalDate() == today -> "Today, now until $time"
-        else -> "Now until ${day.lowercase(Locale.ENGLISH)} $time"
+        start != null -> stringResource(R.string.pickup_summary_day_time, day, start.format(timeLabel), time)
+        end.toLocalDate() == today -> stringResource(R.string.pickup_summary_now_today, time)
+        else -> stringResource(R.string.pickup_summary_now, "${day.lowercase(Locale.ENGLISH)} $time")
     }
 }
 
@@ -108,7 +104,7 @@ internal fun PickupWindowEditor(
     val today = now.toLocalDate()
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Text("Pick up until", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.pickup_until), style = MaterialTheme.typography.titleSmall)
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
@@ -122,18 +118,18 @@ internal fun PickupWindowEditor(
                         focusManager.clearFocus()
                         onChange(PickupWindowSelection(deadline))
                     },
-                    label = { Text(if (deadline.toLocalDate() == today) time else "Tomorrow $time") }
+                    label = { Text(if (deadline.toLocalDate() == today) time else stringResource(R.string.pickup_tomorrow_time, time)) }
                 )
             }
         }
         Text(
-            selection?.summary(today) ?: "Pick a pickup end time",
+            selection?.summary(today) ?: stringResource(R.string.pickup_pick_end_time),
             style = MaterialTheme.typography.bodyMedium
         )
         TextButton(enabled = enabled, onClick = {
             focusManager.clearFocus()
             showSchedule = true
-        }) { Text("Schedule later") }
+        }) { Text(stringResource(R.string.pickup_schedule_later)) }
     }
 
     if (showSchedule) {
@@ -192,7 +188,7 @@ private fun PickupScheduleSheet(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
-            SheetHeader("Schedule later", "Close schedule", onDismiss)
+            SheetHeader(stringResource(R.string.pickup_schedule_later), stringResource(R.string.pickup_schedule_close), onDismiss)
             Row(
                 modifier = Modifier.selectableGroup(),
                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
@@ -201,18 +197,18 @@ private fun PickupScheduleSheet(
                 FilterChip(
                     selected = date == today, enabled = todayMinimum != null,
                     onClick = { todayMinimum?.let { selectDate(today, it) } },
-                    label = { Text("Today") }
+                    label = { Text(stringResource(R.string.common_today)) }
                 )
                 FilterChip(
                     selected = date == tomorrow,
                     onClick = { selectDate(tomorrow, FIRST_MINUTE) },
-                    label = { Text("Tomorrow") }
+                    label = { Text(stringResource(R.string.common_tomorrow)) }
                 )
             }
             if (earliest != null) {
                 val startText = scheduleTime(start).format(timeLabel)
                 val endText = scheduleTime(end).format(timeLabel)
-                Text("$startText–$endText", style = MaterialTheme.typography.headlineSmall)
+                Text(stringResource(R.string.pickup_range, startText, endText), style = MaterialTheme.typography.headlineSmall)
                 RangeSlider(
                     value = start.toFloat()..end.toFloat(),
                     valueRange = FIRST_MINUTE.toFloat()..LAST_MINUTE.toFloat(),
@@ -234,7 +230,7 @@ private fun PickupScheduleSheet(
                     }
                 )
             } else {
-                Text("Choose an available day.")
+                Text(stringResource(R.string.pickup_choose_day))
             }
             PrimaryButton(
                 enabled = earliest != null,
@@ -245,7 +241,7 @@ private fun PickupScheduleSheet(
                         onApply(PickupWindowSelection(date.atTime(scheduleTime(end)), date.atTime(scheduleTime(start))))
                     }
                 }
-            ) { Text("Done") }
+            ) { Text(stringResource(R.string.pickup_done)) }
         }
     }
 }

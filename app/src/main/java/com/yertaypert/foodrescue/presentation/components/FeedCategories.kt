@@ -1,4 +1,7 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.displayLabel
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -59,7 +62,7 @@ internal fun FeedCategories(compact: Boolean, selected: Category?, onSelect: (Ca
                     Image(painterResource(category.illustration), null,
                         Modifier.width(64.dp).height(categoryArtHeight))
                 }
-                Text(category.label, style = MaterialTheme.typography.labelLarge,
+                Text(category.displayLabel(), style = MaterialTheme.typography.labelLarge,
                     color = colors.onSurface,
                     maxLines = 1)
             }

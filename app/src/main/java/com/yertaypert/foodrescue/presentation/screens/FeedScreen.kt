@@ -1,4 +1,11 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.UiText
+import com.yertaypert.foodrescue.presentation.util.asString
+import com.yertaypert.foodrescue.presentation.util.displayLabel
+import com.yertaypert.foodrescue.presentation.util.labelRes
+import com.yertaypert.foodrescue.presentation.util.displayTitle
 
 import android.Manifest
 import android.content.Intent
@@ -110,7 +117,7 @@ fun FeedScreen(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = "Change feed location")
+                        Icon(Icons.Outlined.ArrowDropDown, contentDescription = stringResource(R.string.feed_change_location))
                     }
                 },
                 actions = {
@@ -120,11 +127,11 @@ fun FeedScreen(
                                 Text(if (unreadCount > 99) "99+" else unreadCount.toString())
                             }
                         }) {
-                            Icon(Icons.Outlined.Notifications, contentDescription = "Notifications")
+                            Icon(Icons.Outlined.Notifications, contentDescription = stringResource(R.string.feed_notifications))
                         }
                     }
                     IconButton(onClick = onProfileClick) {
-                        Icon(Icons.Outlined.Person, contentDescription = "Profile")
+                        Icon(Icons.Outlined.Person, contentDescription = stringResource(R.string.feed_profile))
                     }
                 }
             )
@@ -149,24 +156,24 @@ fun FeedScreen(
             when (location.deviceStatus) {
                 DeviceLocationStatus.Denied -> item(key = "location_banner") {
                     LocationBanner(
-                        message = "Location permission is off.",
-                        actionLabel = "Enable",
+                        message = stringResource(R.string.feed_location_permission_off),
+                        actionLabel = stringResource(R.string.feed_enable),
                         onAction = onUseDeviceLocation
                     )
                 }
 
                 DeviceLocationStatus.ServicesOff -> item(key = "location_banner") {
                     LocationBanner(
-                        message = "Device location services are off.",
-                        actionLabel = "Turn on",
+                        message = stringResource(R.string.feed_services_off),
+                        actionLabel = stringResource(R.string.feed_turn_on),
                         onAction = onLocationServicesClick
                     )
                 }
 
                 DeviceLocationStatus.NoFix -> item(key = "location_banner") {
                     LocationBanner(
-                        message = "Current location is unavailable.",
-                        actionLabel = "Retry",
+                        message = stringResource(R.string.feed_no_fix),
+                        actionLabel = stringResource(R.string.feed_retry),
                         onAction = onUseDeviceLocation
                     )
                 }
@@ -183,21 +190,21 @@ fun FeedScreen(
 
             when (val state = uiState.content) {
                 FeedContent.Loading -> item(key = "feed_loading") { Column(Modifier.animateItem()) { FeedSkeleton(searching) } }
-                is FeedContent.Error -> item { ErrorState(state.message, onRetry) }
+                is FeedContent.Error -> item { ErrorState(state.message.asString(), onRetry) }
                 is FeedContent.Success -> if (state.listings.isEmpty()) {
                     item {
                         FeedEmpty(searchQuery.trim(), selectedCategory, onClearFilters, onRetry)
                     }
                 } else {
                     if (searching) {
-                        item { SectionHeader(title = "Search results (${state.listings.size})") }
+                        item { SectionHeader(title = stringResource(R.string.feed_search_results, state.listings.size)) }
                     } else {
-                        item { SectionHeader(title = "Ending soon") }
+                        item { SectionHeader(title = stringResource(R.string.feed_ending_soon)) }
                         item {
                             Column(Modifier.animateItem()) { EndingSoonCarousel(state.endingSoon, onListingClick) }
                         }
                         item {
-                            SectionHeader(title = if (location.activeLocation != null) "Closest pickups" else "Available pickups")
+                            SectionHeader(title = stringResource(if (location.activeLocation != null) R.string.feed_closest_pickups else R.string.feed_available_pickups))
                         }
                     }
                     items(state.listings, key = { it.id }) { listing ->
@@ -341,27 +348,29 @@ private fun FeedEmpty(query: String, category: Category?, clear: () -> Unit, ref
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         when {
             query.isNotEmpty() -> {
-                EmptyState("No results found", "We couldn’t find anything matching “$query”.", EmptyArt.Search)
+                EmptyState(stringResource(R.string.feed_no_results_title), stringResource(R.string.feed_no_results_body, query), EmptyArt.Search)
                 TextButton(onClick = clear) {
-                    Text(if (category == null) "Clear search" else "Clear filters")
+                    Text(stringResource(if (category == null) R.string.common_clear_search else R.string.feed_clear_filters))
                 }
             }
             category != null -> {
-                EmptyState("No ${category.label} listings right now", "Try another category or see all pickups.", EmptyArt.Search)
-                TextButton(onClick = clear) { Text("Clear category") }
+                EmptyState(stringResource(R.string.feed_no_category_title, category.displayLabel()), stringResource(R.string.feed_try_another_category), EmptyArt.Search)
+                TextButton(onClick = clear) { Text(stringResource(R.string.feed_clear_category)) }
             }
             else -> {
-                EmptyState("No listings right now", "Check back soon for new pickups in Almaty.", EmptyArt.Bag)
-                TextButton(onClick = refresh) { Text("Refresh") }
+                EmptyState(stringResource(R.string.feed_no_listings_title), stringResource(R.string.feed_no_listings_body), EmptyArt.Bag)
+                TextButton(onClick = refresh) { Text(stringResource(R.string.feed_refresh)) }
             }
         }
     }
 }
 
+@Composable
 private fun locationTitle(location: FeedLocationUiState): String = when (location.activeMode) {
-    FeedLocationMode.AllAlmaty -> "All Almaty"
-    FeedLocationMode.Current -> "Current location"
-    FeedLocationMode.SavedAddress -> location.preference.selectedAddress?.title ?: "All Almaty"
+    FeedLocationMode.AllAlmaty -> stringResource(R.string.feed_all_almaty)
+    FeedLocationMode.Current -> stringResource(R.string.feed_current_location)
+    FeedLocationMode.SavedAddress -> location.preference.selectedAddress?.displayTitle()
+        ?: stringResource(R.string.feed_all_almaty)
 }
 
 @Composable
@@ -403,7 +412,7 @@ private fun ErrorState(message: String, onRetry: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         Text(message)
-        PrimaryButton(onClick = onRetry) { Text("Try again") }
+        PrimaryButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
     }
 }
 
@@ -442,7 +451,7 @@ private fun FeedEmptyPreview() = previewScreenState(
 
 @PreviewLightDark @Composable
 private fun FeedErrorPreview() =
-    previewScreenState(FeedContent.Error("Could not load listings"))()
+    previewScreenState(FeedContent.Error(UiText.res(R.string.feed_load_error)))()
 
 @PreviewLightDark @Composable
 private fun FeedSearchPreview() = previewScreenState(

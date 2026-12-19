@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
@@ -32,27 +34,27 @@ fun AuthChoiceSheet(
                 .padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            SheetHeader("How will you use Food Rescue?", "Close", onDismiss,
-                subtitle = "This decides what your account can do. You can't switch later without a new account.")
+            SheetHeader(stringResource(R.string.auth_choice_title), stringResource(R.string.common_close), onDismiss,
+                subtitle = stringResource(R.string.auth_choice_subtitle))
             AccountTypeOption(
                 icon = Icons.Outlined.RamenDining,
-                title = "I want to find food",
-                description = "Browse and claim nearby surplus listings",
+                title = stringResource(R.string.auth_choice_seeker_title),
+                description = stringResource(R.string.auth_choice_seeker_description),
                 iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 iconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                 onClick = onRegisterUser
             )
             AccountTypeOption(
                 icon = Icons.Outlined.Storefront,
-                title = "I have food to give",
-                description = "For registered restaurants, cafes & stores",
+                title = stringResource(R.string.auth_choice_business_title),
+                description = stringResource(R.string.auth_choice_business_description),
                 iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                 iconColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 onClick = onRegisterGiver
             )
 
             if (showLoginLink) {
-                AuthFooter("Already have an account? ", "Log in", onLogin)
+                AuthFooter(stringResource(R.string.auth_footer_have_account), stringResource(R.string.common_log_in), onLogin)
             }
         }
     }

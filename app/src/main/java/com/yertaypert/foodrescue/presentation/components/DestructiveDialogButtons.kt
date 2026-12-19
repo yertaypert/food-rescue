@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,6 +40,6 @@ internal fun DestructiveDialogButtons(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
             contentPadding = PaddingValues(Spacing.md)
-        ) { Text("Cancel", style = MaterialTheme.typography.titleMedium) }
+        ) { Text(stringResource(R.string.common_cancel), style = MaterialTheme.typography.titleMedium) }
     }
 }

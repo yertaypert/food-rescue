@@ -1,4 +1,8 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.UiText
+import com.yertaypert.foodrescue.presentation.util.asString
 
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Arrangement
@@ -37,7 +41,7 @@ fun FormTextField(
     modifier: Modifier = Modifier,
     placeholder: String? = null,
     isPassword: Boolean = false,
-    errorText: String? = null,
+    errorText: UiText? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
     imeAction: ImeAction = ImeAction.Next,
     keyboardActions: KeyboardActions = KeyboardActions.Default
@@ -50,8 +54,9 @@ fun FormTextField(
                 Icon(
                     imageVector = if (passwordVisible) Icons.Outlined.VisibilityOff
                     else Icons.Outlined.Visibility,
-                    contentDescription = if (passwordVisible) "Hide password"
-                    else "Show password"
+                    contentDescription = stringResource(
+                        if (passwordVisible) R.string.form_hide_password else R.string.form_show_password
+                    )
                 )
             }
         }
@@ -78,7 +83,7 @@ fun FormTextField(
             singleLine = true,
             isError = errorText != null,
             supportingText = errorText?.let {
-                { Text(text = it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+                { Text(text = it.asString(), maxLines = 2, overflow = TextOverflow.Ellipsis) }
             },
             visualTransformation = if (isPassword && !passwordVisible) {
                 PasswordVisualTransformation()
@@ -102,17 +107,17 @@ private fun FormTextFieldPreview() {
     FoodRescueTheme {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
             FormTextField(
-                label = "Email",
+                label = stringResource(R.string.common_email),
                 value = "",
                 onValueChange = {},
-                placeholder = "alex@email.com"
+                placeholder = stringResource(R.string.login_email_placeholder)
             )
             FormTextField(
-                label = "Password",
+                label = stringResource(R.string.common_password),
                 value = "secret123",
                 onValueChange = {},
                 isPassword = true,
-                errorText = "Enter your password"
+                errorText = UiText.res(R.string.auth_validation_enter_password)
             )
         }
     }
@@ -123,7 +128,7 @@ private fun FormTextFieldPreview() {
 private fun FormTextFieldDarkPreview() {
     FoodRescueTheme {
         FormTextField(
-            label = "Email",
+            label = stringResource(R.string.common_email),
             value = "alex@email.com",
             onValueChange = {}
         )

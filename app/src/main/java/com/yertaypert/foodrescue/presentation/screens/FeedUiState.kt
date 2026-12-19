@@ -1,5 +1,6 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
 import com.yertaypert.foodrescue.domain.location.FeedLocationPreference
 import com.yertaypert.foodrescue.domain.location.isAlmatyCity
@@ -22,7 +23,7 @@ sealed interface FeedContent {
         val endingSoon: List<Listing>
     ) : FeedContent
 
-    data class Error(val message: String) : FeedContent
+    data class Error(val message: UiText) : FeedContent
 }
 
 enum class DeviceLocationStatus { Pending, Ready, Denied, ServicesOff, NoFix }

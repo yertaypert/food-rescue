@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
@@ -37,11 +39,11 @@ internal fun BusinessListingCard(
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                     when {
-                        listing.status == ListingStatus.PickedUp -> StatusBadge("Picked up", MaterialTheme.colorScheme.tertiary)
-                        listing.status == ListingStatus.Withdrawn -> StatusBadge("Withdrawn", colors.error)
-                        now >= listing.pickupEndMillis -> StatusBadge("Expired", colors.outline)
-                        listing.status == ListingStatus.Reserved -> StatusBadge("Reserved", colors.primary)
-                        else -> StatusBadge("Available", colors.secondary)
+                        listing.status == ListingStatus.PickedUp -> StatusBadge(stringResource(R.string.listing_status_picked_up), MaterialTheme.colorScheme.tertiary)
+                        listing.status == ListingStatus.Withdrawn -> StatusBadge(stringResource(R.string.listing_status_withdrawn), colors.error)
+                        now >= listing.pickupEndMillis -> StatusBadge(stringResource(R.string.listing_status_expired), colors.outline)
+                        listing.status == ListingStatus.Reserved -> StatusBadge(stringResource(R.string.listing_status_reserved), colors.primary)
+                        else -> StatusBadge(stringResource(R.string.listing_status_available), colors.secondary)
                     }
                     Text(listing.title, style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -51,8 +53,8 @@ internal fun BusinessListingCard(
             PickupInfo(Icons.Outlined.LocationOn) {
                 when (address) {
                     is ListingPickupAddressState.Ready -> Text(address.address)
-                    ListingPickupAddressState.Unavailable -> PickupError("Could not load the pickup address.", onRetry)
-                    ListingPickupAddressState.Loading, null -> Text("Loading pickup address…")
+                    ListingPickupAddressState.Unavailable -> PickupError(stringResource(R.string.mylistings_load_pickup_address_error), onRetry)
+                    ListingPickupAddressState.Loading, null -> Text(stringResource(R.string.common_loading_pickup_address))
                 }
             }
             actions()

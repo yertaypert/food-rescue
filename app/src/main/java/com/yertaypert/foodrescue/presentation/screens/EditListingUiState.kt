@@ -1,5 +1,6 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingDetails
@@ -22,7 +23,7 @@ internal sealed interface EditListingUiState {
         val category: Category = original.category,
         val replacement: PickupWindowSelection? = null,
         val saving: Boolean = false,
-        val error: String? = null
+        val error: UiText? = null
     ) : EditListingUiState {
         val changed get() = title.trim() != original.title || description.trim() != original.description ||
             category != original.category || replacement != null

@@ -27,19 +27,16 @@ const val NOTIFICATION_CHANNEL_ID = "food_rescue_updates"
 internal const val REMINDER_ID = 1
 internal const val OPEN_LISTINGS = "com.yertaypert.foodrescue.OPEN_LISTINGS"
 internal const val OPEN_PICKUPS = "com.yertaypert.foodrescue.OPEN_PICKUPS"
-private const val CHANNEL_NAME = "Food Rescue updates"
-private const val CHANNEL_DESCRIPTION = "Pickup reminders and food rescue updates"
-private const val DEFAULT_TITLE = "Food Rescue"
 
 object NotificationHelper {
 
     fun createChannel(context: Context) {
         val channel = NotificationChannel(
             NOTIFICATION_CHANNEL_ID,
-            CHANNEL_NAME,
+            context.getString(R.string.notification_channel_name),
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = CHANNEL_DESCRIPTION
+            description = context.getString(R.string.notification_channel_description)
         }
         context.getSystemService(NotificationManager::class.java)
             .createNotificationChannel(channel)
@@ -50,8 +47,8 @@ object NotificationHelper {
     fun showReminder(context: Context, uid: String, reservation: Reservation) {
         val time = Instant.ofEpochMilli(reservation.pickupEndMillis).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("HH:mm"))
-        post(context, "Your pickup ends soon",
-            "Pick up ${reservation.title} from ${reservation.giverName} by $time.",
+        post(context, context.getString(R.string.notification_reminder_title),
+            context.getString(R.string.notification_reminder_body, reservation.title, reservation.giverName, time),
             reminderKey(uid, reservation.id), reservation.pickupEndMillis, uid)
     }
 
@@ -61,8 +58,10 @@ object NotificationHelper {
         val time = Instant.ofEpochMilli(listing.deadline).atZone(ZoneId.systemDefault())
             .format(DateTimeFormatter.ofPattern("HH:mm"))
         val (title, body) = when (change) {
-            GiverChange.Reserved -> "New reservation" to "Someone reserved ${listing.title}. Pickup by $time."
-            GiverChange.Cancelled -> "Reservation cancelled" to "${listing.title} is available again."
+            GiverChange.Reserved -> context.getString(R.string.notification_new_reservation_title) to
+                context.getString(R.string.notification_new_reservation_body, listing.title, time)
+            GiverChange.Cancelled -> context.getString(R.string.notification_reservation_cancelled_title) to
+                context.getString(R.string.notification_reservation_cancelled_body, listing.title)
             else -> return
         }
         post(context, title, body, key, listing.deadline, uid, OPEN_LISTINGS)
@@ -95,7 +94,7 @@ object NotificationHelper {
 
         val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title.ifBlank { DEFAULT_TITLE })
+            .setContentTitle(title.ifBlank { context.getString(R.string.app_name) })
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_DEFAULT)

@@ -1,4 +1,5 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -30,6 +31,7 @@ import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.repository.MAX_PHOTO_BYTES
 import com.yertaypert.foodrescue.domain.repository.PhotoRepository
 import com.yertaypert.foodrescue.presentation.theme.Spacing
+import com.yertaypert.foodrescue.presentation.util.labelRes
 import com.yertaypert.foodrescue.presentation.util.pickupDurationLabel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -90,7 +92,7 @@ internal fun ListingPhoto(listing: Listing, ratio: Float = 16f / 9f, feedCard: B
         if (image != null) {
             Image(image.asImageBitmap(), listing.title, Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         } else {
-            Image(painterResource(listing.category.illustration), listing.category.label,
+            Image(painterResource(listing.category.illustration), stringResource(listing.category.labelRes()),
                 Modifier.matchParentSize(), contentScale = ContentScale.Fit)
         }
         if (!showCountdown) return@Box
@@ -106,7 +108,7 @@ internal fun ListingPhoto(listing: Listing, ratio: Float = 16f / 9f, feedCard: B
             contentColor = if (urgent) colors.onError else colors.onSurface
         ) {
             Text(
-                "Ends in ${pickupDurationLabel(listing.minutesLeft)}",
+                stringResource(R.string.feed_ends_in, pickupDurationLabel(listing.minutesLeft)),
                 Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs),
                 style = MaterialTheme.typography.labelMedium
             )

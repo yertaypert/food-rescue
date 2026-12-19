@@ -1,5 +1,6 @@
 package com.yertaypert.foodrescue.presentation.screens
 
+import com.yertaypert.foodrescue.presentation.util.UiText
 val BUSINESS_TYPES = listOf(
     "Restaurant",
     "Café",
@@ -15,11 +16,11 @@ data class BusinessSignUpUiState(
     val address: String = "",
     val email: String = "",
     val password: String = "",
-    val businessNameError: String? = null,
-    val addressError: String? = null,
-    val emailError: String? = null,
-    val passwordError: String? = null,
-    val submitError: String? = null,
+    val businessNameError: UiText? = null,
+    val addressError: UiText? = null,
+    val emailError: UiText? = null,
+    val passwordError: UiText? = null,
+    val submitError: UiText? = null,
     val isSubmitting: Boolean = false,
     val profileSavePending: Boolean = false,
     val isAccountCreated: Boolean = false

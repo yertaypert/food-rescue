@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
@@ -139,7 +141,7 @@ internal fun AddressMap(
         }
         val lift by animateDpAsState(if (dragging) Spacing.sm else Dp.Hairline, label = "Pin lift")
         Icon(
-            Icons.Filled.LocationOn, contentDescription = "Selected point",
+            Icons.Filled.LocationOn, contentDescription = stringResource(R.string.address_selected_point),
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.align(Alignment.Center)
                 .offset(y = -Spacing.lg + Spacing.xs - lift)

@@ -2,6 +2,7 @@ package com.yertaypert.foodrescue.presentation.screens
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.domain.model.AccountType
 import com.yertaypert.foodrescue.domain.model.UserProfile
 import com.yertaypert.foodrescue.domain.repository.AuthError
@@ -9,6 +10,9 @@ import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.AuthResult
 import com.yertaypert.foodrescue.domain.repository.UserProfileRepository
 import com.yertaypert.foodrescue.presentation.util.AuthValidation
+import com.yertaypert.foodrescue.presentation.util.PendingProfileSaver
+import com.yertaypert.foodrescue.presentation.util.ProfileSaveOutcome
+import com.yertaypert.foodrescue.presentation.util.UiText
 import com.yertaypert.foodrescue.presentation.util.toUserMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -28,6 +32,7 @@ class BusinessSignUpViewModel @Inject constructor(
 
     private val _uiState = MutableStateFlow(BusinessSignUpUiState())
     val uiState: StateFlow<BusinessSignUpUiState> = _uiState.asStateFlow()
+    private val profileSaver = PendingProfileSaver(authRepository, userProfileRepository)
 
     fun onBusinessNameChange(value: String) = _uiState.update {
         if (it.profileSavePending) it else it.copy(businessName = value, businessNameError = null, submitError = null)
@@ -49,12 +54,10 @@ class BusinessSignUpViewModel @Inject constructor(
         if (it.profileSavePending) it else it.copy(password = value, passwordError = null, submitError = null)
     }
 
-    private var pendingProfile: UserProfile? = null
-
     fun onSubmit() {
         val state = _uiState.value
         if (state.isSubmitting) return
-        if (pendingProfile != null) {
+        if (profileSaver.pending != null) {
             _uiState.update { it.copy(isSubmitting = true, submitError = null) }
             viewModelScope.launch { savePendingProfile() }
             return
@@ -65,11 +68,11 @@ class BusinessSignUpViewModel @Inject constructor(
         val email = state.email.trim()
         val businessNameError = AuthValidation.nameError(
             businessName,
-            emptyMessage = "Enter your business name"
-        )
-        val addressError = if (address.isBlank()) "Enter the registration address" else null
-        val emailError = AuthValidation.emailError(email)
-        val passwordError = AuthValidation.signUpPasswordError(state.password)
+            emptyMessage = R.string.auth_validation_enter_business_name
+        )?.let { UiText.res(it) }
+        val addressError = AuthValidation.registrationAddressError(address)?.let { UiText.res(it) }
+        val emailError = AuthValidation.emailError(email)?.let { UiText.res(it) }
+        val passwordError = AuthValidation.signUpPasswordError(state.password)?.let { UiText.res(it) }
         if (businessNameError != null || addressError != null ||
             emailError != null || passwordError != null
         ) {
@@ -95,7 +98,7 @@ class BusinessSignUpViewModel @Inject constructor(
             }
             when (result) {
                 AuthResult.Success -> {
-                    pendingProfile = authRepository.currentUserId?.let { uid ->
+                    profileSaver.remember(authRepository.currentUserId?.let { uid ->
                         UserProfile(
                             uid = uid,
                             email = email,
@@ -104,7 +107,7 @@ class BusinessSignUpViewModel @Inject constructor(
                             businessType = state.businessType,
                             address = address
                         )
-                    }
+                    })
                     savePendingProfile()
                 }
                 is AuthResult.Error -> _uiState.update {
@@ -117,21 +120,17 @@ class BusinessSignUpViewModel @Inject constructor(
     fun consumeAccountCreated() = _uiState.update { it.copy(isAccountCreated = false) }
 
     private suspend fun savePendingProfile() {
-        val profile = pendingProfile
-        val saved = profile != null && authRepository.currentUserId == profile.uid &&
-            userProfileRepository.saveProfile(profile)
-        if (saved) pendingProfile = null
+        val outcome = profileSaver.save()
         _uiState.update {
             it.copy(
                 password = "",
                 isSubmitting = false,
-                isAccountCreated = saved,
-                profileSavePending = !saved && profile != null,
-                submitError = when {
-                    saved -> null
-                    profile == null || authRepository.currentUserId != profile.uid ->
-                        "Sign in again to check your account."
-                    else -> "Your account was created. Try saving your profile again."
+                isAccountCreated = outcome == ProfileSaveOutcome.Saved,
+                profileSavePending = outcome == ProfileSaveOutcome.Retry,
+                submitError = when (outcome) {
+                    ProfileSaveOutcome.Saved -> null
+                    ProfileSaveOutcome.SignInAgain -> UiText.res(R.string.auth_profile_sign_in_again)
+                    ProfileSaveOutcome.Retry -> UiText.res(R.string.auth_profile_retry_save)
                 }
             )
         }

@@ -1,4 +1,7 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.asString
 
 import android.widget.Toast
 import androidx.compose.animation.core.tween
@@ -41,7 +44,7 @@ fun ClaimsRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     ActivityScreen(
         state, onBrowse, viewModel::retry, viewModel::loadAddress, viewModel::cancel, viewModel::loadPickupCode,
-        title = if (onBack == null) "Activity" else "Existing pickups",
+        title = stringResource(if (onBack == null) R.string.nav_activity else R.string.claims_existing_pickups),
         onBack = onBack,
         targetId = targetId,
         openPickupId = openPickupId,
@@ -58,7 +61,7 @@ fun ActivityScreen(
     onRetryAddress: (Reservation) -> Unit,
     onCancel: (Reservation) -> Unit,
     onLoadPickupCode: (Reservation, Boolean) -> Unit,
-    title: String = "Activity",
+    title: String? = null,
     onBack: (() -> Unit)? = null,
     targetId: String? = null,
     openPickupId: String? = null,
@@ -69,6 +72,7 @@ fun ActivityScreen(
     val upcomingList = rememberLazyListState()
     val historyList = rememberLazyListState()
     val context = LocalContext.current
+    val itemUnavailable = stringResource(R.string.claims_item_unavailable)
     val target = openPickupId ?: targetId
     var handled by rememberSaveable(targetId, openPickupId) { mutableStateOf(false) }
     LaunchedEffect(target, state.loading, state.loadError, state.upcoming, state.past) {
@@ -87,18 +91,19 @@ fun ActivityScreen(
             }
             // A cached query can arrive before the newly committed reservation.
             openPickupId != null -> return@LaunchedEffect
-            else -> Toast.makeText(context, "This item is no longer available.", Toast.LENGTH_SHORT).show()
+            else -> Toast.makeText(context, itemUnavailable, Toast.LENGTH_SHORT).show()
         }
         handled = true
     }
 
-    PickupScaffold(title, onBack) { padding ->
+    PickupScaffold(title ?: stringResource(R.string.nav_activity), onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             PrimaryTabRow(selectedTabIndex = if (history) 1 else 0) {
                 Tab(selected = !history, onClick = { history = false }, text = {
-                    Text(if (state.loading || state.loadError) "Upcoming" else "Upcoming (${state.upcoming.size})")
+                    Text(if (state.loading || state.loadError) stringResource(R.string.claims_upcoming)
+                        else stringResource(R.string.claims_upcoming_count, state.upcoming.size))
                 })
-                Tab(selected = history, onClick = { history = true }, text = { Text("History") })
+                Tab(selected = history, onClick = { history = true }, text = { Text(stringResource(R.string.claims_history)) })
             }
             val reservations = if (history) state.past else state.upcoming
             LazyColumn(
@@ -109,13 +114,13 @@ fun ActivityScreen(
             ) {
                 when {
                     state.loading -> item { CircularProgressIndicator() }
-                    state.loadError -> item { PickupError("Could not load your pickups.", onRetry) }
+                    state.loadError -> item { PickupError(stringResource(R.string.claims_load_error), onRetry) }
                     reservations.isEmpty() -> item {
-                        if (history) EmptyState("No pickup history",
-                            "Completed, cancelled and expired pickups will appear here.", EmptyArt.History)
-                        else EmptyState("No upcoming pickups",
-                            "Reserve a free listing to see its pickup details here.", EmptyArt.Upcoming) {
-                            PrimaryButton(onClick = onBrowse) { Text("Browse food") }
+                        if (history) EmptyState(stringResource(R.string.claims_history_empty_title),
+                            stringResource(R.string.claims_history_empty_body), EmptyArt.History)
+                        else EmptyState(stringResource(R.string.claims_upcoming_empty_title),
+                            stringResource(R.string.claims_upcoming_empty_body), EmptyArt.Upcoming) {
+                            PrimaryButton(onClick = onBrowse) { Text(stringResource(R.string.claims_browse_food)) }
                         }
                     }
                     else -> items(reservations, key = { it.id }) { reservation ->
@@ -167,7 +172,7 @@ internal fun PickupScaffold(
             actions = actions,
             navigationIcon = {
                 if (onBack != null) IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back))
                 }
             }
         )
@@ -178,7 +183,7 @@ internal fun PickupScaffold(
 internal fun PickupError(message: String, onRetry: () -> Unit) {
     Column {
         Text(message, color = MaterialTheme.colorScheme.error)
-        TextButton(onClick = onRetry) { Text("Try again") }
+        TextButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
     }
 }
 

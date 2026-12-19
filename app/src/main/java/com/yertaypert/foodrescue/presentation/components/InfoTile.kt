@@ -1,4 +1,6 @@
 package com.yertaypert.foodrescue.presentation.components
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,6 +62,6 @@ fun InfoTile(
 @Composable
 private fun InfoTilePreview() {
     FoodRescueTheme {
-        InfoTile(Icons.Outlined.Schedule, "6:00 - 7:30 PM", "Pickup window")
+        InfoTile(Icons.Outlined.Schedule, "6:00 - 7:30 PM", stringResource(R.string.common_pickup_time))
     }
 }

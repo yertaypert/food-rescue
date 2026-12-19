@@ -1,4 +1,9 @@
 package com.yertaypert.foodrescue.presentation.screens
+import androidx.compose.ui.res.stringResource
+import com.yertaypert.foodrescue.R
+import com.yertaypert.foodrescue.presentation.util.asString
+import com.yertaypert.foodrescue.presentation.util.displayLabel
+import com.yertaypert.foodrescue.presentation.util.valueLabel
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -53,22 +58,22 @@ fun SettingsScreen(
 ) {
     var chooseTheme by rememberSaveable { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf(false) }
-    PickupScaffold("Settings", onBack) { padding ->
+    PickupScaffold(stringResource(R.string.settings_title), onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            Text("Preferences", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_preferences), style = MaterialTheme.typography.titleMedium)
             AccountGroup {
-                AccountRow(Icons.Outlined.Palette, "Appearance", state.appearance.name) { chooseTheme = true }
-                AccountRow(Icons.Outlined.Notifications, "Notifications",
-                    if (alertsEnabled) "On" else "Off", onClick = onAlerts)
+                AccountRow(Icons.Outlined.Palette, stringResource(R.string.settings_appearance), state.appearance.valueLabel()) { chooseTheme = true }
+                AccountRow(Icons.Outlined.Notifications, stringResource(R.string.settings_notifications),
+                    stringResource(if (alertsEnabled) R.string.settings_on else R.string.settings_off), onClick = onAlerts)
             }
-            Text("Account", Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.settings_account), Modifier.padding(top = Spacing.md), style = MaterialTheme.typography.titleMedium)
             AccountGroup {
-                AccountRow(Icons.Outlined.Key, if (state.sending) "Sending email…" else "Reset password",
+                AccountRow(Icons.Outlined.Key, stringResource(if (state.sending) R.string.settings_sending_email else R.string.settings_reset_password),
                     enabled = !state.sending && state.email.isNotBlank()) { confirm = true }
             }
             state.message?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium,
+                Text(it.asString(), style = MaterialTheme.typography.bodyMedium,
                     color = if (state.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
             }
         }
@@ -77,7 +82,7 @@ fun SettingsScreen(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
             .padding(horizontal = Spacing.md).padding(bottom = Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            SheetHeader("Appearance", "Close appearance", { chooseTheme = false })
+            SheetHeader(stringResource(R.string.appearance_title), stringResource(R.string.settings_close_appearance), { chooseTheme = false })
             val colors = MaterialTheme.colorScheme
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Appearance.entries.forEach { mode ->
@@ -106,7 +111,7 @@ fun SettingsScreen(
                                 tint = if (selected) colors.onPrimary else colors.onSurface)
                         }
                         Text(
-                            if (mode == Appearance.System) "System default" else mode.name,
+                            mode.displayLabel(),
                             Modifier.weight(1f),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
@@ -121,7 +126,7 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.large,
                 contentPadding = PaddingValues(Spacing.md)
-            ) { Text("Cancel", style = MaterialTheme.typography.titleMedium) }
+            ) { Text(stringResource(R.string.common_cancel), style = MaterialTheme.typography.titleMedium) }
         }
     }
     if (confirm) AlertDialog(
@@ -135,8 +140,8 @@ fun SettingsScreen(
                     tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         },
-        title = { Text("Reset password?") },
-        text = { Text("Send a password reset link to ${state.email}?") },
+        title = { Text(stringResource(R.string.settings_reset_title)) },
+        text = { Text(stringResource(R.string.settings_reset_body, state.email)) },
         confirmButton = {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 FilledTonalButton(
@@ -148,13 +153,13 @@ fun SettingsScreen(
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                     )
-                ) { Text("Send link", style = MaterialTheme.typography.titleMedium) }
+                ) { Text(stringResource(R.string.settings_send_link), style = MaterialTheme.typography.titleMedium) }
                 OutlinedButton(
                     onClick = { confirm = false },
                     modifier = Modifier.fillMaxWidth(),
                     shape = MaterialTheme.shapes.large,
                     contentPadding = PaddingValues(Spacing.md)
-                ) { Text("Cancel", style = MaterialTheme.typography.titleMedium) }
+                ) { Text(stringResource(R.string.common_cancel), style = MaterialTheme.typography.titleMedium) }
             }
         }
     )
