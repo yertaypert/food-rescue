@@ -1,8 +1,11 @@
 package com.yertaypert.foodrescue.data.location
 
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import com.google.android.gms.location.CurrentLocationRequest
 import com.google.android.gms.location.LocationServices
@@ -54,6 +57,10 @@ class AndroidLocationProvider @Inject constructor(
     }
 
     private suspend fun requestLocation(): Location? {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+            != PackageManager.PERMISSION_GRANTED
+        ) return null
+
         val request = CurrentLocationRequest.Builder()
             .setPriority(Priority.PRIORITY_BALANCED_POWER_ACCURACY)
             .setMaxUpdateAgeMillis(MAX_FIX_AGE_MS)
@@ -62,6 +69,9 @@ class AndroidLocationProvider @Inject constructor(
         val cancellation = CancellationTokenSource()
         return try {
             fusedClient.getCurrentLocation(request, cancellation.token).awaitOrNull()
+        } catch (_: SecurityException) {
+            // Permission can be revoked between the check and the Play Services call.
+            null
         } finally {
             cancellation.cancel()
         }

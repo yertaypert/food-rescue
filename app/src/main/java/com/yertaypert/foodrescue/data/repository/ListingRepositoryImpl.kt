@@ -41,6 +41,12 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
 
+// Keep Firestore's full timestamp precision when copying the window into a reservation.
+internal class PickupTimestamps(start: Timestamp?, end: Timestamp?) {
+    val start = start ?: throw ListingUnavailableException()
+    val end = end ?: throw ListingUnavailableException()
+}
+
 @Singleton
 class ListingRepositoryImpl @Inject constructor(
     private val firestore: FirebaseFirestore,
@@ -162,7 +168,8 @@ class ListingRepositoryImpl @Inject constructor(
         firestore.runTransaction { transaction ->
             val snapshot = transaction.get(listing)
             if (!snapshot.exists()) throw ListingUnavailableException()
-            val current = snapshot.toListing()
+            val window = snapshot.pickupTimestamps()
+            val current = snapshot.toListing(window)
             if (!current.isAvailable(System.currentTimeMillis()) || current.ownerId == uid) {
                 throw ListingUnavailableException()
             }
@@ -176,8 +183,8 @@ class ListingRepositoryImpl @Inject constructor(
                 "ownerId" to current.ownerId,
                 "title" to current.title,
                 "giverName" to current.giverName,
-                "pickupStart" to snapshot.getTimestamp("pickupStart")!!,
-                "pickupEnd" to snapshot.getTimestamp("pickupEnd")!!,
+                "pickupStart" to window.start,
+                "pickupEnd" to window.end,
                 "status" to ReservationStatus.Reserved.name,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
@@ -312,9 +319,12 @@ class ListingRepositoryImpl @Inject constructor(
     private fun Query.observeListingQuery() = snapshots()
         .map { snapshot -> snapshot.documents.map { it.toListing() } }
 
-    private fun DocumentSnapshot.toListing(): Listing {
-        val start = requiredMillis("pickupStart")
-        val end = requiredMillis("pickupEnd")
+    private fun DocumentSnapshot.pickupTimestamps() =
+        PickupTimestamps(get("pickupStart") as? Timestamp, get("pickupEnd") as? Timestamp)
+
+    private fun DocumentSnapshot.toListing(window: PickupTimestamps = pickupTimestamps()): Listing {
+        val start = window.start.toDate().time
+        val end = window.end.toDate().time
         return Listing(
             id = id,
             title = requiredString("title"),
