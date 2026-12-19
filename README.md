@@ -22,6 +22,12 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 |:---:|:---:|
 | ![Pickup details bottom sheet in dark mode showing the six-digit pickup code and Open in Maps](design/screenshots/pickup_details_dark.png) | ![Feed in dark mode showing categories, the Ending soon carousel and available listings](design/screenshots/feed_dark.png) |
 
+## Demo
+
+[Watch the silent two-minute pickup flow demo](design/demo.mp4)
+
+The recording shows an approved business publishing a listing, a guest browsing it, a regular user reserving and viewing the pickup code, the business confirming the handoff, and the completed pickup appearing in History.
+
 ## Build & run
 
 **Requirements:** Android Studio (recent stable version), JDK 17+, Android SDK 37 (compile/target), and an emulator or physical device running Android 8.0 (API 26) or higher.
