@@ -370,3 +370,53 @@ Compose renders `StateFlow` UI state exposed by per-screen ViewModels and sends 
 - **Remote & local:** `PhotonAddressSearch` / `GeoapifyAddressSearch` call `PhotonApi` / `GeoapifyApi` through Retrofit with Gson; `AddressSuggestionCache` and `AddressDatabase`/`AddressDao` persist successful suggestions in Room and expose them as a `Flow`. `AndroidLocationProvider` uses the fused location provider, `AndroidAlmatyAddressLookup` uses Android Geocoder, and `AddressMap` uses MapLibre with OpenFreeMap/Geoapify tiles. `LocalFeedLocationPreferences` and `LocalAppearanceRepository` store device preferences. WorkManager schedules pickup reminders and background giver alert checks; `PushService` and `NotificationHelper` handle FCM messages.
 
 `AppNavHost` starts on Feed and selects bottom tabs for the current account. Firestore supplies the live feed, public storefront snapshots, private pickup addresses and reservation history. `app/google-services.json` configures the default Firebase project; see [Firebase setup](#firebase-setup) for connecting a different project.
+
+## Skills matrix
+
+| Requirement | Priority | Implementation / evidence |
+|---|---|---|
+| AR-1 layers | Must | `app/src/main/java/com/yertaypert/foodrescue/` is split into `presentation/`, `domain/`, `data/`, and `di/`. |
+| AR-2 clean domain | Must | `domain/` uses only Kotlin models, contracts and use cases (`domain/model/`, `domain/repository/`, `domain/location/`, `domain/notifications/`, `domain/usecase/`); no Android, Retrofit or Firebase imports. |
+| AR-3 repositories | Must | Interfaces in `domain/repository/*.kt` and `domain/location/*.kt`; implementations in `data/repository/*Impl.kt`, `FirestoreNotificationRepository.kt`, `FirestorePhotoRepository.kt`, `LocalAppearanceRepository.kt`; bound in `di/AppModule.kt`. |
+| AR-4 use cases (Should) | Should | `domain/usecase/ReserveListingUseCase.kt` and `PublishListingUseCase.kt`, called from `DetailViewModel.kt` and `MyListingsViewModel.kt`. |
+| AR-5 StateFlow UI state | Must | Each screen ViewModel exposes one `StateFlow<UiState>` (for example `FeedViewModel.kt`, `DetailViewModel.kt`, `MyListingsViewModel.kt`, `LoginViewModel.kt`) with private `MutableStateFlow` backing state. |
+| AR-6 unidirectional data flow | Must | Stateless screens receive UI state and send callbacks (for example `FeedScreen.kt`, `DetailScreen.kt`, `MyListingsScreen.kt`, `LoginScreen.kt`); composables never call repositories, DAOs or Firebase. |
+| AR-7 Hilt DI | Must | `di/AppModule.kt`, `FirebaseModule.kt`, `NetworkModule.kt`, `AddressDatabaseModule.kt`; `@HiltAndroidApp` in `FoodRescueApplication.kt`, `@AndroidEntryPoint` in `MainActivity.kt`, `@HiltViewModel` on ViewModels. |
+| AR-8 DTO/Room mapping (Should) | Should | `PhotonApi.kt`, `GeoapifyApi.kt`, `RecipeMapper.kt`, `AddressDatabase.kt` (`CachedAddress.toMatch`), and `ListingRepositoryImpl.kt` (`toListing`, `toReservation`) map data objects to domain models. |
+| AR-9 single Activity | Must | `AndroidManifest.xml` declares only `MainActivity`; `MainActivity.kt` hosts `FoodRescueTheme` and `AppNavHost`; navigation is in `presentation/AppNavHost.kt`. |
+| AR-10 Service (Should) | Should | `data/notifications/PushService.kt` extends `FirebaseMessagingService` and is registered in `AndroidManifest.xml`; WorkManager workers handle reminders and alerts. |
+| FN-1 release APK | Must | GitHub release `v1.0.0` contains `app-debug.apk`; verified on a wiped emulator through publish, guest browse, reserve, pickup confirmation, and History. |
+| FN-2 CRUD | Must | `ListingRepositoryImpl.kt` (publish, observe, edit, withdraw, reserve, cancel, confirm), `FirestoreUserProfileRepositoryImpl.kt` (save/read/update profile), `FirestoreNotificationRepository.kt` (read/update read markers), address add/edit/remove. |
+| FN-3 Navigation + argument | Must | `presentation/AppNavHost.kt` defines 14 routes including `detail/{listingId}` and `edit_listing/{listingId}`; screens include Feed, Detail, Activity, My Listings, Profile, Settings, Auth, Inbox and Address Picker. |
+| FN-4 Retrofit REST | Must | `data/remote/PhotonApi.kt`, `GeoapifyApi.kt`, `data/location/PhotonAddressSearch.kt`, `GeoapifyAddressSearch.kt`, and Retrofit/Gson providers in `di/NetworkModule.kt`. |
+| FN-5 loading/empty/error | Must | `FeedUiState.kt` and `FeedScreen.kt` (`FeedSkeleton`, `ErrorState`, `EmptyState`), plus loading/error states in `DetailScreen.kt`, `ClaimsScreen.kt`, `MyListingsScreen.kt`, `NotificationsScreen.kt`, `ProfileScreen.kt`; covered by Compose tests. |
+| FN-6 Room | Must | `data/local/AddressDatabase.kt`: `@Entity CachedAddress`, `AddressDao.observe(): Flow<List<CachedAddress>>`, `AddressDatabase`; provided by `di/AddressDatabaseModule.kt` and used by `AddressSuggestionCache.kt`. |
+| FN-7 saved setting | Must | `data/repository/LocalAppearanceRepository.kt` stores the theme in `SharedPreferences`; `data/location/LocalFeedLocationPreferences.kt` stores saved addresses and feed location mode. |
+| FN-8 offline cache (Should) | Should | `data/location/AddressSuggestionCache.kt` and `AddressDatabase.kt` return cached Photon/Geoapify suggestions offline. |
+| FN-9 rotation/lifecycle | Must | ViewModels retain state in `StateFlow`; small UI state uses `rememberSaveable` (for example `MyListingsScreen.kt`, `AddressPicker.kt`, `PickupWindowEditor.kt`); tests cover rotation restoration. |
+| FN-10 coroutines | Must | `viewModelScope.launch` in screen ViewModels; no `GlobalScope` or `runBlocking`; `NotificationsViewModel.kt` uses `flowOn(Dispatchers.Default)`; `AndroidLocationProvider.kt` bridges Play Services tasks without blocking. |
+| FN-11 Flow to StateFlow | Must | `SessionViewModel.kt` and `NotificationsViewModel.kt` use `stateIn`; data-layer flows catch errors with `catch` or `try/catch` and rethrow `CancellationException`. |
+| FN-12 runtime permission | Must | Location permission flow in `FeedScreen.kt` (`RequestPermission`, rationale/settings handling, denied banner with **Enable**) and `AndroidLocationProvider.kt`; notification permission in `presentation/util/NotificationPermission.kt` with inbox/settings status. Verified deny explanation and allow flow on emulator. |
+| FN-13 Firebase Auth | Must | `FirebaseAuthRepositoryImpl.kt` (sign up, sign in, sign out, observe UID), auth ViewModels, `SessionViewModel.kt`; session persistence and sign-out verified across restarts. |
+| FN-14 Firestore users + rules | Must | `data/repository/FirestoreUserProfileRepositoryImpl.kt`, `firestore.rules` `match /users/{userId}` allows only `request.auth.uid == userId` and blocks `accountType` changes; composite listings index in `firestore.indexes.json`. Verified against deployed rules: own profile read/update allowed, another user's profile read/update denied, account-type change denied, listings query succeeded. |
+| UI-1 Jetpack Compose | Must | All UI is Compose in `presentation/screens/` and `presentation/components/` using Material 3 layouts and modifiers; no XML layouts. |
+| UI-2 lazy lists + Scaffold | Must | `LazyColumn`/`LazyRow` with keys in `FeedScreen.kt`, `EndingSoonCarousel.kt`, `MyListingsScreen.kt`, `ClaimsScreen.kt`, `NotificationsScreen.kt`; `Scaffold`/`TopAppBar` in screens. |
+| UI-3 Material 3 theme | Must | `presentation/theme/Theme.kt`, `Color.kt`, `Type.kt` define custom light/dark color schemes and typography; `ThemeContrastTest.kt` checks contrast; `FoodRescueTheme` is used at the app root. |
+| UI-4 design system (Should) | Should | Shared `Spacing`, `Dimensions`, `PrimaryButton`, `EmptyState`, sheets, dialogs, launcher icon and splash resources. |
+| UI-5 dark theme (Should) | Should | Settings appearance persisted in `LocalAppearanceRepository.kt`; `Theme.kt` dark scheme; verified across screens and in screenshots. |
+| UI-6 landscape (Should) | Should | Scrollable forms/sheets and responsive layouts; rotation checks on Feed, Detail, Activity, My Listings and Address Picker. |
+| UI-7 accessibility (Should) | Should | Action icons use `contentDescription`; shared components meet 48 dp touch targets; contrast test and TalkBack label audit. |
+| UI-8 polish (Should) | Should | Field-level validation in `presentation/util/AuthValidation.kt` and form screens, keyboard actions, empty states with illustrations, confirmation dialogs and feedback messages. |
+| UI-9 animations (Nice) | Nice | `AnimatedVisibility`, `animateContentSize`, animated sheet/dialog transitions and `presentation/theme/Motion.kt` durations. |
+| UI-10 state hoisting | Must | ViewModels own screen state; `remember`/`rememberSaveable` is limited to local UI state such as expanded sheets, selected tabs and pickup-code entry. |
+| CQ-1 idiomatic Kotlin | Must | Data classes and sealed UI/result states (`FeedUiState.kt`, `DetailUiState.kt`, `EditListingUiState.kt`), collection operators, immutable `val` state. |
+| CQ-2 null safety | Must | No `!!` in production Kotlin sources; nullable network/Firebase fields are handled with `?.`, `orEmpty()`, `require`/`check` and explicit validation. |
+| CQ-3 clear names/SOLID (Should) | Should | Screen-focused ViewModels, repository contracts, use cases and shared components with one responsibility each. |
+| CQ-4 lint/strings (Should) | Should | `./gradlew lintDebug` reports 0 errors (90 warnings); user-facing text lives in `res/values/strings.xml` and is resolved with resources or `UiText`; no dead commented-out blocks. |
+| DD-1 commit history | Must | Incremental feature/test documentation commits in Git (`git log --oneline`). |
+| DD-2 README | Must | This README covers the app idea, features, requirements, Firebase/Geoapify setup, rules/index deployment, business approval, local emulators, libraries and versions. |
+| DD-3 architecture | Must | `design/mvvm-architecture.png` embedded above with actual layers/connections and an updated package tree. |
+| DD-4 screenshots (Should) | Should | Six current screenshots in `design/screenshots/` embedded above, including dark mode. |
+| DD-5 demo video (Should) | Should | Silent 92-second `design/demo.mp4` linked in [Demo](#demo). |
+| DD-6 debug APK | Must | Normal `assembleDebug` APK attached to GitHub release [`v1.0.0`](https://github.com/yertaypert/food-rescue/releases/tag/v1.0.0). |
+| DD-7 skills table (Should) | Should | This table maps each Must requirement to its implementation and evidence. |
