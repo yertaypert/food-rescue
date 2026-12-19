@@ -4,6 +4,8 @@ import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.presentation.util.UiText
 
 import android.content.res.Configuration
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,9 +26,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
@@ -53,6 +59,21 @@ fun SignUpScreen(
     onLogin: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val statusRequester = remember { BringIntoViewRequester() }
+    fun submitForm() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        onSubmit()
+    }
+    LaunchedEffect(uiState.submitError) {
+        if (uiState.submitError != null) {
+            keyboard?.hide()
+            withFrameNanos { }
+            statusRequester.bringIntoView()
+        }
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -107,15 +128,15 @@ fun SignUpScreen(
                 isPassword = true,
                 errorText = uiState.passwordError,
                 imeAction = ImeAction.Done,
-                keyboardActions = KeyboardActions(onDone = { onSubmit() })
+                keyboardActions = KeyboardActions(onDone = { submitForm() })
             )
 
-            FormErrorText(uiState.submitError)
+            FormErrorText(uiState.submitError, Modifier.bringIntoViewRequester(statusRequester))
 
             AuthSubmitButton(
                 text = stringResource(if (uiState.profileSavePending) R.string.signup_retry_saving else R.string.signup_submit),
                 isLoading = uiState.isSubmitting,
-                onClick = onSubmit,
+                onClick = ::submitForm,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(top = Spacing.sm)

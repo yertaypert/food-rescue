@@ -27,6 +27,13 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +67,26 @@ fun LoginScreen(
     onRegisterGiver: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val statusRequester = remember { BringIntoViewRequester() }
+    fun submitForm() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        onSubmit()
+    }
+    fun forgotPassword() {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        onForgotPassword()
+    }
+    LaunchedEffect(uiState.submitError, uiState.resetEmailMessage) {
+        if (uiState.submitError != null || uiState.resetEmailMessage != null) {
+            keyboard?.hide()
+            withFrameNanos { }
+            statusRequester.bringIntoView()
+        }
+    }
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -105,11 +132,27 @@ fun LoginScreen(
                 isPassword = true,
                 errorText = uiState.passwordError,
                 imeAction = ImeAction.Done,
-                keyboardActions = KeyboardActions(onDone = { onSubmit() })
+                keyboardActions = KeyboardActions(onDone = { submitForm() })
             )
 
+            if (uiState.submitError != null || uiState.resetEmailMessage != null) {
+                Column(
+                    modifier = Modifier.bringIntoViewRequester(statusRequester),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    FormErrorText(uiState.submitError)
+                    if (uiState.resetEmailMessage != null) {
+                        Text(
+                            text = uiState.resetEmailMessage?.asString().orEmpty(),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
             TextButton(
-                onClick = onForgotPassword,
+                onClick = ::forgotPassword,
                 enabled = !uiState.isSendingReset && !uiState.isSubmitting,
                 modifier = Modifier.align(Alignment.End)
             ) {
@@ -123,20 +166,10 @@ fun LoginScreen(
                 )
             }
 
-            if (uiState.resetEmailMessage != null) {
-                Text(
-                    text = uiState.resetEmailMessage?.asString().orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-
-            FormErrorText(uiState.submitError)
-
             AuthSubmitButton(
                 text = stringResource(R.string.common_log_in),
                 isLoading = uiState.isSubmitting,
-                onClick = onSubmit,
+                onClick = ::submitForm,
                 modifier = Modifier.fillMaxWidth()
             )
 
