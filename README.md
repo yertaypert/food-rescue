@@ -8,6 +8,127 @@ FoodRescue is an Android course project that connects businesses with surplus fo
 | Regular user | Feed · Activity | Reserve a free pickup, view the pickup details, and cancel while the reservation is active. |
 | Business | Feed · My Listings | Browse the feed and manage donations. Publishing requires business approval. |
 
+## Screenshots
+
+| Feed — light | Listing Detail — light |
+|:---:|:---:|
+| ![Feed in light mode showing categories, the Ending soon carousel and available listings](design/screenshots/feed.png) | ![Listing Detail in light mode showing the pickup window, storefront address and description](design/screenshots/listing_detail.png) |
+
+| My Listings — light | New Listing — light |
+|:---:|:---:|
+| ![My Listings in light mode showing active listings and the New listing button](design/screenshots/my_listings.png) | ![New Listing in light mode showing food details and pickup location](design/screenshots/new_listing.png) |
+
+| Pickup details — dark | Feed — dark |
+|:---:|:---:|
+| ![Pickup details bottom sheet in dark mode showing the six-digit pickup code and Open in Maps](design/screenshots/pickup_details_dark.png) | ![Feed in dark mode showing categories, the Ending soon carousel and available listings](design/screenshots/feed_dark.png) |
+
+## Build & run
+
+**Requirements:** Android Studio (recent stable version), JDK 17+, Android SDK 37 (compile/target), and an emulator or physical device running Android 8.0 (API 26) or higher.
+
+1. Clone the repository:
+
+```bash
+git clone https://github.com/yertaypert/food-rescue.git
+cd food-rescue
+```
+
+2. Open the project folder in Android Studio and let Gradle sync automatically.
+3. Select a device/emulator from the device dropdown, or install from the command line:
+
+```bash
+./gradlew installDebug
+```
+
+The included `app/google-services.json` is configured for the course project `food-rescue-75ada`. If you have access to that Firebase project, the debug build works without further setup. To use your own project, follow [Firebase setup](#firebase-setup).
+
+## Firebase setup
+
+### Use a new Firebase project
+
+1. Create a Firebase project in the [Firebase console](https://console.firebase.google.com/).
+2. Add an Android app with package name `com.yertaypert.foodrescue`, then download `google-services.json` into `app/`.
+3. In **Authentication → Sign-in method**, enable **Email/Password**.
+4. In **Firestore Database**, create a database in **Native mode**.
+5. Install the [Firebase CLI](https://firebase.google.com/docs/cli), sign in, and select your project:
+
+```bash
+npm install -g firebase-tools
+firebase login
+firebase use --add
+```
+
+6. Deploy the security rules and indexes from the repository root:
+
+```bash
+firebase deploy --only firestore:rules,firestore:indexes
+```
+
+`firestore.rules` contains the rules for profiles, listings, photos, pickup addresses, pickup instructions, reservations, pickup codes, pickup attempts, and notification read markers. `firestore.indexes.json` defines the composite `listings` index (`status` ascending, `pickupEnd` ascending) and the single-field exemption for `listingPhotos.jpeg`. If you prefer, create the composite index manually in **Firestore Database → Indexes** using the same fields and collection scope.
+
+Refresh or change the rules and indexes whenever you update those files in the repository.
+
+### Approve a business account
+
+Businesses can browse and open the app immediately, but publishing listings, editing listings, and pickup address books require an administrator-approved storefront:
+
+1. Create a business account in the app through **Create an account → I have food to give**.
+2. In **Authentication → Users**, copy that account's **User UID**.
+3. In **Firestore Database → Data**, open `pilotBusinesses` and create a document whose ID is that UID.
+4. Add a string field `businessName` with the storefront name shown on listings. Save the document.
+5. Sign in to the app as the business; **My Listings** now shows the approval as active and **New listing** becomes available.
+
+The app reads the approval document and the `businessName` from Firestore. The account profile stores the role (`user` or `business`), which regular clients cannot change.
+
+### Optional Geoapify configuration
+
+The no-key setup uses the public Photon geocoding service and OpenFreeMap tiles. To use Geoapify for address search and maps, provide a key at build time:
+
+- Gradle property in `~/.gradle/gradle.properties`:
+
+```properties
+foodRescueGeoapifyKey=YOUR_GEOAPIFY_KEY
+```
+
+- Or environment variable:
+
+```bash
+FOOD_RESCUE_GEOAPIFY_KEY=YOUR_GEOAPIFY_KEY ./gradlew assembleDebug
+```
+
+Without a key, address suggestions use Photon and fall back to Android’s Geocoder for exact address lookup; map tiles use OpenFreeMap. See [Location (proximity feature)](#location-proximity-feature) for address-search details and provider links.
+
+### Local Firebase emulators
+
+For local testing without a live Firebase project, start the Auth and Firestore emulators from the repository root:
+
+```bash
+firebase emulators:start --project demo-foodrescue --only auth,firestore
+```
+
+In another terminal, install the debug build configured for the local emulators:
+
+```bash
+./gradlew installDebug -PfoodRescueFirebaseEmulator=true
+```
+
+For a physical phone over USB, forward the emulator ports and point the app at `127.0.0.1`:
+
+```bash
+adb reverse tcp:9099 tcp:9099
+adb reverse tcp:8080 tcp:8080
+./gradlew installDebug -PfoodRescueFirebaseEmulator=true -PfoodRescueFirebaseEmulatorHost=127.0.0.1
+```
+
+The rules suite resets the demo emulator database between cases. Run it before adding demo data you want to keep:
+
+```bash
+npm install --prefix /tmp/foodrescue-pilot-tools firebase@12 @firebase/rules-unit-testing@5
+FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 NODE_PATH=/tmp/foodrescue-pilot-tools/node_modules node --test scripts/pickup-rules.test.cjs
+```
+
+The emulator configuration is in `firebase.json` and `.firebaserc`.
+
 ## Current functionality
 
 - Browse active listings, see what is ending soon, and filter by category. Search by food title or business name to narrow the live Feed. The × clears the search and keeps the selected category.
@@ -99,7 +220,7 @@ The address feature uses the existing Firestore setup.
 
 This uses the existing Firestore database on Firebase Spark. Publish the updated Firestore rules when updating both accounts to the new build. Older builds will need the update to confirm a pickup.
 
-For a local demo, start `firebase emulators:start --project demo-foodrescue --only auth,firestore` in one terminal. For an Android emulator, install with `./gradlew installDebug -PfoodRescueFirebaseEmulator=true`. To connect over ADB instead, forward ports 9099 and 8080 with `adb reverse` and add `-PfoodRescueFirebaseEmulatorHost=127.0.0.1` to the install command.
+For local testing without live data, see [Local Firebase emulators](#local-firebase-emulators).
 
 ### Notification inbox
 
@@ -167,57 +288,79 @@ Normal reports can take up to 24 hours.
 - Play Services Location (fused provider) + framework Geocoder
 - Kotlin coroutines + Flow
 - Retrofit and Gson for address search, Room for offline suggestions
+- MapLibre for the address map with OpenFreeMap tiles
+
+### Current libraries
+
+| Library / tool | Version |
+|---|---|
+| Kotlin / Compose compiler plugin | 2.2.10 |
+| Android Gradle Plugin | 9.4.0 |
+| KSP | 2.3.13 |
+| Google Services plugin | 4.6.0 |
+| Compose BOM (UI, Material 3, tooling, test, Material Icons Extended) | 2026.02.01 |
+| Activity Compose | 1.8.0 |
+| Lifecycle runtime / ViewModel / Compose | 2.8.7 |
+| Navigation Compose | 2.8.3 |
+| Hilt | 2.59.2 |
+| Hilt Navigation Compose | 1.4.0 |
+| Firebase BOM (Auth, Firestore, Messaging, Analytics) | 34.19.0 |
+| Room runtime / compiler | 2.8.4 |
+| WorkManager | 2.10.5 |
+| Play Services Location | 21.3.0 |
+| Retrofit / Gson converter | 2.11.0 |
+| MapLibre Android SDK (OpenGL) | 12.0.1 |
+| kotlinx-coroutines-play-services | 1.10.2 |
+| Core KTX | 1.10.1 |
+| Core SplashScreen | 1.2.0 |
+| JUnit | 4.13.2 |
+| AndroidX Test JUnit / Espresso | 1.1.5 / 3.5.1 |
+
+Android configuration: `minSdk 26`, `targetSdk 37`, `compileSdk 37`, JDK 17+.
 
 ## Project structure
 
 ```
 app/src/main/java/com/yertaypert/foodrescue/
-├── MainActivity.kt                 # Entry point (single Activity)
-├── FoodRescueApplication.kt        # Hilt application
+├── MainActivity.kt                 # Single Activity, theme, notification intent handling
+├── FoodRescueApplication.kt        # Hilt application and notification channel
 ├── data/
-│   ├── analytics/                  # Firebase Analytics implementation
-│   ├── local/                      # Room address cache and Compose preview data
-│   ├── location/                   # Device location, address lookup, and local preferences
-│   ├── notifications/              # FCM service + notification helper
-│   ├── remote/                     # Legacy recipe API and mapper
-│   └── repository/                 # Repository implementations
-├── di/                             # Firebase providers and repository bindings
+│   ├── analytics/                  # FirebaseAnalyticsLogger
+│   ├── local/                      # Room AddressDatabase/AddressDao/CachedAddress and SampleData previews
+│   ├── location/                   # Address search providers, Almaty dictionary, cache, location provider, local prefs
+│   ├── notifications/              # PushService, NotificationHelper, giver alerts, WorkManager workers
+│   ├── remote/                     # PhotonApi, GeoapifyApi, and legacy recipe API/mapper
+│   └── repository/                 # Firestore Listing/Profile/Notification/Photo/GiverAlerts, Auth, PushToken, Appearance
+├── di/                             # FirebaseModule, AppModule, NetworkModule, AddressDatabaseModule
 ├── domain/
-│   ├── location/                   # Device location, address lookup, and preference contracts
-│   ├── model/                      # Listings, reservations, profiles, and location
-│   └── repository/                 # Repository interfaces
+│   ├── analytics/                  # AnalyticsLogger contract
+│   ├── location/                   # AddressSearch, AlmatyAddressLookup, LocationProvider, preferences, AddressMatcher
+│   ├── model/                      # Listing, Pickup/Reservation, UserProfile, Category, LocationData
+│   ├── notifications/              # GiverAlerts, InboxNotification, PickupReminderScheduler
+│   ├── repository/                 # Auth, Listing, Profile, Notification, Photo, PushToken, Appearance contracts
+│   └── usecase/                    # ReserveListingUseCase, PublishListingUseCase
 └── presentation/
-    ├── AppNavHost.kt               # Navigation graph and bottom tabs
-    ├── components/                 # Reusable composables (cards, chips, banners, ...)
-    ├── screens/                    # Feed, detail, account, Activity, and My Listings
-    ├── util/                       # Shared validation + auth error messages
-    └── theme/                      # Colors, typography, shapes, dimensions and motion
+    ├── AppNavHost.kt               # Routes, bottom tabs, auth/session wiring
+    ├── AnalyticsViewModel.kt       # Screen view analytics wrapper
+    ├── PushTokenViewModel.kt       # FCM token sync
+    ├── SessionViewModel.kt         # UID, account role, approval, alerts/reminders lifecycle
+    ├── components/                 # Shared address picker/map, cards, sheets, form fields, category/theme components
+    ├── screens/                    # Feed, Detail, Activity/Claims, My Listings, auth/profile/settings/inbox + ViewModels and UiStates
+    ├── theme/                      # Color, Type, Spacing, Motion, Theme
+    └── util/                       # Auth validation/errors, UiText, countdown/date helpers, notification settings, analytics tracking
 ```
+
+Other top-level files: `firestore.rules`, `firestore.indexes.json`, `firebase.json`, `.firebaserc`, `scripts/` (street dictionary generator + pickup rules tests), `design/` (architecture diagram and screenshots), and `gradle/libs.versions.toml`.
 
 ## Architecture (MVVM)
 
-Diagram: `design/MVVM architecture.png`
+![FoodRescue MVVM architecture](design/mvvm-architecture.png)
 
-Compose renders ViewModel state collected from `StateFlow`. ViewModels call domain repository interfaces. Hilt binds the data implementations for Firebase Auth, Firestore, and the Android location provider. ViewModels retain screen state across configuration changes such as rotation.
+Compose renders `StateFlow` UI state exposed by per-screen ViewModels and sends user actions back as callbacks. ViewModels call domain use cases and repository interfaces. Hilt binds those interfaces in `di/` (`AppModule`, `FirebaseModule`, `NetworkModule`, `AddressDatabaseModule`) and retains screen state across configuration changes such as rotation.
 
-`AppNavHost` starts on Feed and selects the bottom tabs for the current account. Firestore supplies the live feed and reservation history. Public storefront listings include an address snapshot. A separate pickup document holds the full pickup details for the donor and active claimant.
+- **Presentation:** `AppNavHost` owns navigation and selects the tabs for the current `SessionState` (`Loading`, `Guest`, `Regular`, `Business`, etc.). Routes live with their stateless screens, ViewModels and `UiState` classes; `TrackScreenView` records screen views.
+- **Domain:** `ReserveListingUseCase` and `PublishListingUseCase` hold reservation and publishing rules; repository/location/notification/analytics interfaces isolate Firebase and Android APIs from the UI.
+- **Data:** `ListingRepositoryImpl` maps Firestore snapshots to domain `Listing`/`Reservation` values and performs reservation, pickup, edit and withdraw transactions. `FirestoreUserProfileRepositoryImpl`, `FirestoreNotificationRepository`, `FirestorePhotoRepository`, `FirestoreGiverAlerts`, `FirebaseAuthRepositoryImpl` and `FirebasePushTokenRepositoryImpl` cover profiles, inbox, photos, alerts, Auth and FCM tokens; `FirebaseAnalyticsLogger` logs events. `FirebaseModule` provides the Firebase SDK singletons and supports the local emulator switch.
+- **Remote & local:** `PhotonAddressSearch` / `GeoapifyAddressSearch` call `PhotonApi` / `GeoapifyApi` through Retrofit with Gson; `AddressSuggestionCache` and `AddressDatabase`/`AddressDao` persist successful suggestions in Room and expose them as a `Flow`. `AndroidLocationProvider` uses the fused location provider, `AndroidAlmatyAddressLookup` uses Android Geocoder, and `AddressMap` uses MapLibre with OpenFreeMap/Geoapify tiles. `LocalFeedLocationPreferences` and `LocalAppearanceRepository` store device preferences. WorkManager schedules pickup reminders and background giver alert checks; `PushService` and `NotificationHelper` handle FCM messages.
 
-The normal debug build uses the Firebase project configured in `app/google-services.json`. The local `AGENTS.md` guide covers Firestore setup, business approvals, and testing the pickup flow.
-
-## Build & run
-
-**Requirements:** Android Studio (recent stable version), JDK 17+, an emulator or physical device running Android 8.0 (API 26) or higher.
-
-1. Clone the repo:
-
-```
-git clone https://github.com/yertaypert/food-rescue.git
-```
-
-2. Open the project folder in Android Studio and let Gradle sync automatically.
-3. Select a device/emulator from the device dropdown.
-4. Click **Run** (▶) or use:
-
-```
-./gradlew installDebug
-```
+`AppNavHost` starts on Feed and selects bottom tabs for the current account. Firestore supplies the live feed, public storefront snapshots, private pickup addresses and reservation history. `app/google-services.json` configures the default Firebase project; see [Firebase setup](#firebase-setup) for connecting a different project.
