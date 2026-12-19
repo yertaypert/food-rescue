@@ -4,16 +4,19 @@ import com.yertaypert.foodrescue.R
 import com.yertaypert.foodrescue.presentation.util.asString
 import com.yertaypert.foodrescue.presentation.util.businessTypeLabel
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.model.AccountType
 import com.yertaypert.foodrescue.domain.model.UserProfile
+import com.yertaypert.foodrescue.presentation.components.DiscardChangesDialog
 import com.yertaypert.foodrescue.presentation.components.PrimaryButton
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.theme.Spacing
@@ -35,15 +38,34 @@ fun EditProfileRoute(
     }
     LaunchedEffect(form?.saved) { if (form?.saved == true) onBack() }
     val current = form
+    val saving = current?.saving == true
+    val dirty = current?.changed == true && !current.saved && !saving
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    fun requestBack() {
+        when {
+            saving -> Unit
+            dirty -> confirmDiscard = true
+            else -> onBack()
+        }
+    }
+    BackHandler(enabled = saving || dirty) {
+        if (dirty) confirmDiscard = true
+    }
     if (current != null) {
-        EditProfileScreen(current, viewModel::edit, viewModel::save, onBack)
+        EditProfileScreen(current, viewModel::edit, viewModel::save, ::requestBack)
     } else {
-        PickupScaffold(stringResource(R.string.profile_edit_title), onBack) { padding ->
+        PickupScaffold(stringResource(R.string.profile_edit_title), ::requestBack) { padding ->
             Box(Modifier.padding(padding).padding(Spacing.md)) {
                 if (source.loading) CircularProgressIndicator()
                 else PickupError(stringResource(R.string.profile_load_error), profile::retry)
             }
         }
+    }
+    if (confirmDiscard) {
+        DiscardChangesDialog(
+            onDiscard = { confirmDiscard = false; onBack() },
+            onKeepEditing = { confirmDiscard = false }
+        )
     }
 }
 

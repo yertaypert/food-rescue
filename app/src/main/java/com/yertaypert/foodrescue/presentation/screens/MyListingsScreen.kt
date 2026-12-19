@@ -8,6 +8,7 @@ import com.yertaypert.foodrescue.presentation.util.labelRes
 
 import android.graphics.Bitmap
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
@@ -79,6 +80,7 @@ import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
 import com.yertaypert.foodrescue.presentation.components.CategorySelector
 import com.yertaypert.foodrescue.presentation.components.DestructiveDialogButtons
+import com.yertaypert.foodrescue.presentation.components.DiscardChangesDialog
 import com.yertaypert.foodrescue.presentation.components.EmptyArt
 import com.yertaypert.foodrescue.presentation.components.EmptyState
 import com.yertaypert.foodrescue.presentation.components.FoodRescueBottomSheet
@@ -156,25 +158,55 @@ fun NewListingRoute(userId: String, onBack: () -> Unit, viewModel: MyListingsVie
     val state by viewModel.state.collectAsStateWithLifecycle()
     var showAddresses by rememberSaveable { mutableStateOf(false) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    var edited by rememberSaveable { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
     val selected = if (selectedId == null) state.addresses.singleOrNull()
         else state.addresses.firstOrNull { it.id == selectedId }
+    val busy = state.busy
+    val hasChanges = edited || photo.jpeg != null || photo.processing
+    fun requestBack() {
+        when {
+            busy -> Unit
+            hasChanges -> confirmDiscard = true
+            else -> onBack()
+        }
+    }
+    LaunchedEffect(photo) {
+        if (photo.jpeg != null || photo.processing) edited = true
+    }
+    BackHandler(enabled = busy || hasChanges) {
+        if (!busy && hasChanges) confirmDiscard = true
+    }
     LaunchedEffect(userId, state.approved) {
         if (state.approved) viewModel.observeAddressBook(userId)
     }
     LaunchedEffect(state.published) {
         if (state.published) {
             viewModel.resetEditor()
+            edited = false
+            confirmDiscard = false
             onBack()
         }
     }
-    PickupScaffold(stringResource(R.string.mylistings_new_listing), onBack) { padding ->
+    PickupScaffold(stringResource(R.string.mylistings_new_listing), if (busy) null else ::requestBack) { padding ->
         ListingForm(state, selected, photo, onChoosePhoto = { showSources = true },
-            onRemovePhoto = photos::remove, onChooseAddress = { showAddresses = true },
+            onRemovePhoto = { edited = true; photos.remove() }, onChooseAddress = { showAddresses = true },
             onPublish = viewModel::publish, onPickupChange = viewModel::clearExpiredPickupError,
-            modifier = Modifier.padding(padding))
+            onFieldChange = { edited = true }, modifier = Modifier.padding(padding))
+    }
+    if (confirmDiscard) {
+        DiscardChangesDialog(
+            onDiscard = {
+                confirmDiscard = false
+                edited = false
+                onBack()
+            },
+            onKeepEditing = { confirmDiscard = false }
+        )
     }
     if (showAddresses && state.approved) BusinessAddressBook(userId, state, viewModel,
         onDismiss = { showAddresses = false }, selectedId = selected?.id, onSelect = { id ->
+            if (id != selected?.id) edited = true
             selectedId = id
             showAddresses = false
         })
@@ -881,6 +913,7 @@ internal fun ListingForm(
     onChooseAddress: () -> Unit,
     onPublish: (String, String, Category, String, LocalDateTime?, LocalDateTime, String, ByteArray?) -> PickupPublishResult,
     onPickupChange: () -> Unit,
+    onFieldChange: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     var title by rememberSaveable { mutableStateOf("") }
@@ -901,7 +934,9 @@ internal fun ListingForm(
             FormSection(stringResource(R.string.common_food_details)) {
                 PhotoField(photo, enabled, onChoosePhoto, onRemovePhoto)
                 FoodDetailsFields(title, description, category, enabled,
-                    onTitle = { title = it }, onDescription = { description = it }, onCategory = { category = it })
+                    onTitle = { title = it; onFieldChange() },
+                    onDescription = { description = it; onFieldChange() },
+                    onCategory = { category = it; onFieldChange() })
             }
         }
         item {
@@ -920,7 +955,7 @@ internal fun ListingForm(
                 }
                 OutlinedTextField(
                     value = pickupInstructions,
-                    onValueChange = { pickupInstructions = it },
+                    onValueChange = { pickupInstructions = it; onFieldChange() },
                     modifier = Modifier.fillMaxWidth(),
                     enabled = enabled,
                     label = { Text(stringResource(R.string.mylistings_pickup_instructions)) },
@@ -946,6 +981,7 @@ internal fun ListingForm(
                     enabled, onChange = {
                         pickup = it
                         onPickupChange()
+                        onFieldChange()
                     }
                 )
             }

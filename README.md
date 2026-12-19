@@ -406,7 +406,7 @@ Compose renders `StateFlow` UI state exposed by per-screen ViewModels and sends 
 | UI-5 dark theme (Should) | Should | Settings appearance persisted in `LocalAppearanceRepository.kt`; `Theme.kt` dark scheme; verified across screens and in screenshots. |
 | UI-6 landscape (Should) | Should | Scrollable forms/sheets and responsive layouts; rotation checks on Feed, Detail, Activity, My Listings and Address Picker. |
 | UI-7 accessibility (Should) | Should | Action icons use `contentDescription`; shared components meet 48 dp touch targets; contrast test and TalkBack label audit. |
-| UI-8 polish (Should) | Should | Field-level validation in `presentation/util/AuthValidation.kt` and form screens, keyboard actions, empty states with illustrations, confirmation dialogs and feedback messages. |
+| UI-8 polish (Should) | Should | Field-level validation in `presentation/util/AuthValidation.kt` and form screens, keyboard actions, empty states with illustrations, confirmation dialogs for destructive actions and unsaved form changes, and feedback messages. |
 | UI-9 animations (Nice) | Nice | `AnimatedVisibility`, `animateContentSize`, animated sheet/dialog transitions and `presentation/theme/Motion.kt` durations. |
 | UI-10 state hoisting | Must | ViewModels own screen state; `remember`/`rememberSaveable` is limited to local UI state such as expanded sheets, selected tabs and pickup-code entry. |
 | CQ-1 idiomatic Kotlin | Must | Data classes and sealed UI/result states (`FeedUiState.kt`, `DetailUiState.kt`, `EditListingUiState.kt`), collection operators, immutable `val` state. |

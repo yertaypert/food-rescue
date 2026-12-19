@@ -36,6 +36,10 @@
     <string name="common_no_maps_app">No maps app is available on this device.</string>
     <string name="common_maps_unavailable">No maps app is available. Use the pickup address above.</string>
     <string name="common_clear_search_content_description">Clear search</string>
+    <string name="discard_changes_title">Discard changes?</string>
+    <string name="discard_changes_message">Your changes won’t be saved.</string>
+    <string name="discard_changes_confirm">Discard</string>
+    <string name="discard_changes_keep_editing">Keep editing</string>
 
     <!-- Navigation -->
     <string name="nav_feed">Feed</string>

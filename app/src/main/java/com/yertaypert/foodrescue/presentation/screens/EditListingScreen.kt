@@ -13,12 +13,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
+import com.yertaypert.foodrescue.presentation.components.DiscardChangesDialog
 import com.yertaypert.foodrescue.presentation.components.PickupWindowEditor
 import com.yertaypert.foodrescue.presentation.components.PickupWindowSelection
 import com.yertaypert.foodrescue.presentation.components.PrimaryButton
@@ -33,12 +37,31 @@ import java.time.ZoneId
 internal fun EditListingRoute(viewModel: EditListingViewModel, onBack: () -> Unit) {
     TrackScreenView("edit_listing")
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val form = state as? EditListingUiState.Form
+    val saving = form?.saving == true
+    val dirty = form?.changed == true && !saving
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    fun requestBack() {
+        when {
+            saving -> Unit
+            dirty -> confirmDiscard = true
+            else -> onBack()
+        }
+    }
     LaunchedEffect(state == EditListingUiState.Saved) {
         if (state == EditListingUiState.Saved) onBack()
     }
-    BackHandler(enabled = (state as? EditListingUiState.Form)?.saving == true) {}
-    EditListingScreen(state, onBack, viewModel::retry, viewModel::title, viewModel::description,
+    BackHandler(enabled = saving || dirty) {
+        if (dirty) confirmDiscard = true
+    }
+    EditListingScreen(state, ::requestBack, viewModel::retry, viewModel::title, viewModel::description,
         viewModel::category, viewModel::pickup, viewModel::save)
+    if (confirmDiscard) {
+        DiscardChangesDialog(
+            onDiscard = { confirmDiscard = false; onBack() },
+            onKeepEditing = { confirmDiscard = false }
+        )
+    }
 }
 
 @Composable

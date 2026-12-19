@@ -56,4 +56,25 @@ class PolishScreenTest {
         }
         compose.runOnIdle { assertEquals(EmptyArt.entries.size, taps) }
     }
+
+    @Test fun discardChangesDialogKeepsEditingOrDiscards() {
+        var discarded = 0
+        var kept = 0
+        compose.setContent {
+            FoodRescueTheme {
+                DiscardChangesDialog(
+                    onDiscard = { discarded++ },
+                    onKeepEditing = { kept++ }
+                )
+            }
+        }
+        compose.onNodeWithText("Discard changes?").assertIsDisplayed()
+        compose.onNodeWithText("Keep editing").performClick()
+        compose.runOnIdle {
+            assertEquals(1, kept)
+            assertEquals(0, discarded)
+        }
+        compose.onNodeWithText("Discard").performClick()
+        compose.runOnIdle { assertEquals(1, discarded) }
+    }
 }
