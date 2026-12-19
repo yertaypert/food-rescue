@@ -12,6 +12,7 @@ import com.yertaypert.foodrescue.domain.model.ReservationStatus
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
+import com.yertaypert.foodrescue.domain.usecase.ReserveListingUseCase
 import com.yertaypert.foodrescue.presentation.util.pickupClock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -30,6 +31,7 @@ class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val listingRepository: ListingRepository,
     private val authRepository: AuthRepository,
+    private val reserveListing: ReserveListingUseCase,
     private val analyticsLogger: AnalyticsLogger
 ) : ViewModel() {
     private val listingId: String = checkNotNull(savedStateHandle["listingId"])
@@ -86,7 +88,7 @@ class DetailViewModel @Inject constructor(
         _uiState.value = state.copy(isClaiming = true, claimError = null)
         viewModelScope.launch {
             val id = try {
-                listingRepository.reserve(listingId)
+                reserveListing(state.listing)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -141,7 +143,9 @@ class DetailViewModel @Inject constructor(
                             pickupWindowLabel = listing.detailPickupWindowLabel(now),
                             reservationId = reservationId,
                             claimError = current.claimError.takeIf { reservationId == null },
-                            canReserve = reservationId == null && listing.isAvailable(now) && listing.ownerId != uid
+                            canReserve = reservationId == null && if (uid == null) {
+                                listing.isAvailable(now)
+                            } else listing.canReserve(uid, now)
                         )
                     }
                 }.collect { _uiState.value = it }

@@ -31,6 +31,9 @@ data class Listing(
 
     fun isAvailable(now: Long) = status == ListingStatus.Available && now < pickupEndMillis
 
+    fun canReserve(userId: String, now: Long) =
+        userId.isNotBlank() && userId != ownerId && isAvailable(now) && activeReservationId == null
+
     fun canEdit(now: Long) = isAvailable(now) && activeReservationId == null
 
     fun editableDetails() = ListingDetails(title, description, category, pickupStartMillis, pickupEndMillis)

@@ -8,9 +8,12 @@ import com.yertaypert.foodrescue.domain.analytics.AnalyticsLogger
 import com.yertaypert.foodrescue.domain.model.*
 import com.yertaypert.foodrescue.domain.repository.AuthRepository
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
+import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
+import com.yertaypert.foodrescue.domain.usecase.ReserveListingUseCase
 import com.yertaypert.foodrescue.presentation.screens.DetailUiState
 import com.yertaypert.foodrescue.presentation.screens.DetailViewModel
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.*
@@ -55,10 +58,31 @@ class DetailReservationTest {
     private fun start() {
         compose.setContent {
             model = viewModel<DetailViewModel> {
-                DetailViewModel(SavedStateHandle(mapOf("listingId" to original.id)), repository, auth, analytics)
+                DetailViewModel(
+                    SavedStateHandle(mapOf("listingId" to original.id)), repository, auth,
+                    ReserveListingUseCase(repository, auth), analytics
+                )
             }
         }
         compose.waitUntil(5000) { model.uiState.value is DetailUiState.Success }
+    }
+
+    @Test fun reservationRejectsGuestsOwnersAndUnavailableListingsBeforeWriting() = runBlocking {
+        val reserve = ReserveListingUseCase(repository, auth)
+        result.complete("unexpected")
+        suspend fun rejected(candidate: Listing) {
+            try {
+                reserve(candidate)
+                fail("Expected an unavailable listing")
+            } catch (_: ListingUnavailableException) {
+                assertEquals(0, writes)
+            }
+        }
+        rejected(original.copy(ownerId = "seeker"))
+        rejected(original.copy(pickupEndMillis = 1))
+        rejected(original.copy(status = ListingStatus.Reserved))
+        auth.currentUserId = null
+        rejected(original)
     }
 
     @Test fun retryCommitsOnceAndSurvivesDelayedSnapshotsUntilCancelled() {

@@ -200,7 +200,7 @@ class ListingRepositoryImpl @Inject constructor(
             if (!snapshot.exists()) throw ListingUnavailableException()
             val window = snapshot.pickupTimestamps()
             val current = snapshot.toListing(window)
-            if (!current.isAvailable(System.currentTimeMillis()) || current.ownerId == uid) {
+            if (!current.canReserve(uid, System.currentTimeMillis())) {
                 throw ListingUnavailableException()
             }
             transaction.update(listing, mapOf(

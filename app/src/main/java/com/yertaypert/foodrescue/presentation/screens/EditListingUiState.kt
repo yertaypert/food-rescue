@@ -46,9 +46,3 @@ internal sealed interface EditListingUiState {
         }
     }
 }
-
-internal fun foodDetailsError(title: String, description: String): String? = when {
-    title.trim().length !in 1..100 -> "Enter a food name between 1 and 100 characters."
-    description.trim().length !in 1..1000 -> "Enter a description between 1 and 1,000 characters."
-    else -> null
-}

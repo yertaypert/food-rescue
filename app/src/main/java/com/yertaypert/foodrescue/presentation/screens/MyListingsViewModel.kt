@@ -8,7 +8,6 @@ import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingStatus
 import com.yertaypert.foodrescue.domain.model.ListingDraft
-import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.domain.model.LocationData
 import com.yertaypert.foodrescue.domain.repository.InvalidPickupAddressException
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
@@ -16,6 +15,7 @@ import com.yertaypert.foodrescue.domain.repository.ListingUnavailableException
 import com.yertaypert.foodrescue.domain.repository.PickupAddressBookAccessDeniedException
 import com.yertaypert.foodrescue.domain.repository.PickupAddressBookSnapshot
 import com.yertaypert.foodrescue.domain.repository.PickupConfirmation
+import com.yertaypert.foodrescue.domain.usecase.PublishListingUseCase
 import com.yertaypert.foodrescue.presentation.util.pickupClock
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -33,7 +33,6 @@ import java.time.ZoneId
 import javax.inject.Inject
 
 private const val ADDRESS_BOOK_TIMEOUT_MS = 10_000L
-private const val EXPIRED_PICKUP_MESSAGE = "That pickup end time has passed. Pick a new time."
 
 internal enum class PickupPublishResult { Handled, DeadlineExpired }
 
@@ -103,7 +102,10 @@ data class MyListingsUiState(
 }
 
 @HiltViewModel
-class MyListingsViewModel @Inject constructor(private val repository: ListingRepository) : ViewModel() {
+class MyListingsViewModel @Inject constructor(
+    private val repository: ListingRepository,
+    private val publishListing: PublishListingUseCase
+) : ViewModel() {
     private val _state = MutableStateFlow(MyListingsUiState())
     val state = _state.asStateFlow()
     private var observation: Job? = null
@@ -266,24 +268,12 @@ class MyListingsViewModel @Inject constructor(private val repository: ListingRep
             is PickupPublishTimes.Valid -> result
         }
         val draft = ListingDraft(
-            title.trim(), description.trim(), category, addressId, times.startMillis, times.endMillis,
-            pickupInstructions = pickupInstructions.trim().takeIf(String::isNotEmpty),
-            photoJpeg = photoJpeg
+            title, description, category, addressId, times.startMillis, times.endMillis,
+            pickupInstructions = pickupInstructions, photoJpeg = photoJpeg
         )
-        val error = foodDetailsError(draft.title, draft.description) ?: when {
-            addressId.isBlank() -> "Choose a pickup address."
-            (draft.pickupInstructions?.length ?: 0) > MAX_PICKUP_INSTRUCTIONS_LENGTH ->
-                "Keep pickup instructions to $MAX_PICKUP_INSTRUCTIONS_LENGTH characters or fewer."
-            draft.pickupStartMillis >= draft.pickupEndMillis -> "Pickup must end after it starts."
-            else -> null
-        }
-        if (error != null) {
-            _state.update { it.copy(actionError = error) }
-            return PickupPublishResult.Handled
-        }
         act("Could not publish the listing. Try again.") {
-            repository.publish(draft)
-            _state.update { it.copy(published = true) }
+            val error = publishListing(draft, publishedAt)
+            _state.update { it.copy(published = error == null, actionError = error?.message()) }
         }
         return PickupPublishResult.Handled
     }
