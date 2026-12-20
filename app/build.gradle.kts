@@ -22,8 +22,8 @@ android {
         applicationId = "com.yertaypert.foodrescue"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         buildConfigField("boolean", "USE_FIREBASE_EMULATOR", "false")
         buildConfigField("String", "FIREBASE_EMULATOR_HOST", "\"10.0.2.2\"")

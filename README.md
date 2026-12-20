@@ -2,6 +2,8 @@
 
 FoodRescue is an Android course project that connects businesses with surplus food to people who can pick it up nearby.
 
+[Download the Android debug APK](https://github.com/yertaypert/food-rescue/releases/download/v1.0.1/app-debug.apk) · [v1.0.1 release notes](https://github.com/yertaypert/food-rescue/releases/tag/v1.0.1)
+
 | Account | Bottom tabs | What you can do |
 |---|---|---|
 | Guest | Feed · Activity | Browse listings. Activity opens sign-in. |
@@ -387,7 +389,7 @@ Compose renders `StateFlow` UI state exposed by per-screen ViewModels and sends 
 | AR-8 DTO/Room mapping (Should) | Should | `PhotonApi.kt`, `GeoapifyApi.kt`, `RecipeMapper.kt`, `AddressDatabase.kt` (`CachedAddress.toMatch`), and `ListingRepositoryImpl.kt` (`toListing`, `toReservation`) map data objects to domain models. |
 | AR-9 single Activity | Must | `AndroidManifest.xml` declares only `MainActivity`; `MainActivity.kt` hosts `FoodRescueTheme` and `AppNavHost`; navigation is in `presentation/AppNavHost.kt`. |
 | AR-10 Service (Should) | Should | `data/notifications/PushService.kt` extends `FirebaseMessagingService` and is registered in `AndroidManifest.xml`; WorkManager workers handle reminders and alerts. |
-| FN-1 release APK | Must | GitHub release `v1.0.0` contains `app-debug.apk`; verified on a wiped emulator through publish, guest browse, reserve, pickup confirmation, and History. |
+| FN-1 release APK | Must | [Download the v1.0.1 debug APK](https://github.com/yertaypert/food-rescue/releases/download/v1.0.1/app-debug.apk). The full pickup walkthrough was verified on a wiped emulator with v1.0.0. |
 | FN-2 CRUD | Must | `ListingRepositoryImpl.kt` (publish, observe, edit, withdraw, reserve, cancel, confirm), `FirestoreUserProfileRepositoryImpl.kt` (save/read/update profile), `FirestoreNotificationRepository.kt` (read/update read markers), address add/edit/remove. |
 | FN-3 Navigation + argument | Must | `presentation/AppNavHost.kt` defines 14 routes including `detail/{listingId}` and `edit_listing/{listingId}`; screens include Feed, Detail, Activity, My Listings, Profile, Settings, Auth, Inbox and Address Picker. |
 | FN-4 Retrofit REST | Must | `data/remote/PhotonApi.kt`, `GeoapifyApi.kt`, `data/location/PhotonAddressSearch.kt`, `GeoapifyAddressSearch.kt`, and Retrofit/Gson providers in `di/NetworkModule.kt`. |
@@ -420,5 +422,5 @@ Compose renders `StateFlow` UI state exposed by per-screen ViewModels and sends 
 | DD-3 architecture | Must | `design/mvvm-architecture.png` embedded above with actual layers/connections and an updated package tree. |
 | DD-4 screenshots (Should) | Should | Six current screenshots in `design/screenshots/` embedded above, including dark mode. |
 | DD-5 demo video (Should) | Should | Silent two-minute `design/demo.mp4` linked in [Demo](#demo). |
-| DD-6 debug APK | Must | Normal `assembleDebug` APK attached to GitHub release [`v1.0.0`](https://github.com/yertaypert/food-rescue/releases/tag/v1.0.0). |
+| DD-6 debug APK | Must | Normal `assembleDebug` APK attached to GitHub release [`v1.0.1`](https://github.com/yertaypert/food-rescue/releases/tag/v1.0.1). |
 | DD-7 skills table (Should) | Should | This table maps each Must requirement to its implementation and evidence. |
