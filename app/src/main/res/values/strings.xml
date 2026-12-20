@@ -15,6 +15,7 @@
     <string name="common_save_changes">Save changes</string>
     <string name="common_save_changes_connection_error">Could not save changes. Check your connection and try again.</string>
     <string name="common_loading_pickup_address">Loading pickup address…</string>
+    <string name="common_required_marker">*</string>
     <string name="common_food_details">Food details</string>
     <string name="common_pickup_time">Pickup time</string>
     <string name="common_pickup_address">Pickup address</string>
@@ -313,19 +314,17 @@
     <string name="mylistings_no_pickup_addresses_title">No pickup addresses yet</string>
     <string name="mylistings_no_pickup_addresses_body">Add a storefront to reuse it on new listings.</string>
     <string name="mylistings_load_pickup_address_error">Could not load the pickup address.</string>
+    <string name="mylistings_required_legend">Fields marked * are required.</string>
     <string name="mylistings_photo_section">Food photo (optional)</string>
-    <string name="mylistings_photo_note">Anyone can see this photo. Show only the food.</string>
+    <string name="mylistings_photo_note">Visible to everyone.</string>
     <string name="mylistings_replace_photo">Replace photo</string>
-    <string name="mylistings_add_photo_prompt">Add a photo of the food</string>
     <string name="mylistings_food_name">Food name</string>
-    <string name="mylistings_pickup_location">Pickup location</string>
-    <string name="mylistings_pickup_address_note">Choose a customer-facing storefront. Anyone can see its address on the listing.</string>
+    <string name="mylistings_pickup_address_note">Shown publicly on the listing.</string>
     <string name="mylistings_choose_pickup_address">Choose pickup address</string>
     <string name="mylistings_change_pickup_address">Change pickup address</string>
     <string name="mylistings_pickup_instructions">Pickup instructions (optional)</string>
     <string name="mylistings_instructions_placeholder">Ask at the counter</string>
     <string name="mylistings_instructions_length_error" tools:ignore="PluralsCandidate">Keep pickup instructions to %1$d characters or fewer.</string>
-    <string name="mylistings_instructions_note">Signed-in seekers can read this before reserving.</string>
     <string name="mylistings_not_approved">This account is no longer approved to publish.</string>
     <string name="mylistings_publishing">Publishing…</string>
     <string name="mylistings_publish">Publish free listing</string>

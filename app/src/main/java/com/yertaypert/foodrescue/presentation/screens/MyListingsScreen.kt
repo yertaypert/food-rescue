@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,12 +62,15 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -76,6 +80,8 @@ import com.yertaypert.foodrescue.domain.model.Category
 import com.yertaypert.foodrescue.domain.model.Listing
 import com.yertaypert.foodrescue.domain.model.ListingStatus
 import com.yertaypert.foodrescue.domain.model.LocationData
+import com.yertaypert.foodrescue.domain.model.MAX_LISTING_DESCRIPTION_LENGTH
+import com.yertaypert.foodrescue.domain.model.MAX_LISTING_TITLE_LENGTH
 import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.presentation.components.AddressPicker
 import com.yertaypert.foodrescue.presentation.components.CategorySelector
@@ -96,6 +102,7 @@ import com.yertaypert.foodrescue.presentation.theme.MoveMillis
 import com.yertaypert.foodrescue.presentation.theme.Spacing
 import com.yertaypert.foodrescue.presentation.theme.fadeOnChange
 import com.yertaypert.foodrescue.presentation.util.TrackScreenView
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -743,12 +750,19 @@ private fun ConfirmPickupDialog(
 }
 
 @Composable
-internal fun FormSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun FormSection(
+    title: String,
+    required: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit
+) {
     OutlinedCard(shape = MaterialTheme.shapes.large) {
         Column(Modifier.fillMaxWidth().padding(Spacing.md),
             verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-            Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary)
+            Text(
+                if (required) requiredLabel(title) else AnnotatedString(title),
+                Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
             content()
         }
     }
@@ -814,7 +828,7 @@ internal fun PhotoField(
                     Text(stringResource(R.string.mylistings_replace_photo))
                 }
             }
-        } else {
+        } else if (photo.processing) {
             OutlinedCard(
                 shape = MaterialTheme.shapes.medium,
                 colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainerLow),
@@ -825,40 +839,40 @@ internal fun PhotoField(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
-                    if (photo.processing) {
-                        CircularProgressIndicator()
-                        Spacer(Modifier.height(Spacing.sm))
-                        Text(stringResource(R.string.common_photo_preparing), style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant)
-                    } else {
-                        Box(
-                            Modifier.size(Spacing.lg + Spacing.md)
-                                .background(colors.surfaceContainerHigh, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Outlined.CameraAlt, contentDescription = null,
-                                tint = colors.onSurfaceVariant)
-                        }
-                        Spacer(Modifier.height(Spacing.sm))
-                        Text(
-                            stringResource(R.string.mylistings_add_photo_prompt),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(Spacing.sm))
+                    Text(stringResource(R.string.common_photo_preparing), style = MaterialTheme.typography.bodyMedium,
+                        color = colors.onSurfaceVariant)
                 }
             }
-            if (!photo.processing) {
-                OutlinedButton(
-                    shape = MaterialTheme.shapes.large,
-                    onClick = onChoosePhoto,
-                    enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = Dimensions.primaryAction)
+        } else {
+            val contentColor = if (enabled) colors.onSurfaceVariant else colors.onSurfaceVariant.copy(alpha = 0.38f)
+            OutlinedCard(
+                onClick = onChoosePhoto,
+                enabled = enabled,
+                shape = MaterialTheme.shapes.medium,
+                colors = CardDefaults.outlinedCardColors(containerColor = colors.surfaceContainerLow),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = Spacing.lg * 6).padding(Spacing.md),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Icon(Icons.Outlined.CameraAlt, contentDescription = null)
-                    Spacer(Modifier.width(Spacing.sm))
-                    Text(stringResource(R.string.common_add_photo))
+                    Box(
+                        Modifier.size(Spacing.lg + Spacing.md)
+                            .background(colors.surfaceContainerHigh, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Outlined.CameraAlt, contentDescription = null,
+                            tint = contentColor)
+                    }
+                    Spacer(Modifier.height(Spacing.sm))
+                    Text(
+                        stringResource(R.string.common_add_photo),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = contentColor
+                    )
                 }
             }
         }
@@ -882,6 +896,40 @@ internal fun PhotoField(
 }
 
 @Composable
+private fun requiredLabel(label: String): AnnotatedString {
+    val marker = stringResource(R.string.common_required_marker)
+    val markerColor = MaterialTheme.colorScheme.error
+    return buildAnnotatedString {
+        append(label)
+        append(' ')
+        withStyle(SpanStyle(color = markerColor)) { append(marker) }
+    }
+}
+
+@Composable
+private fun highlightRequiredMarkers(template: String): AnnotatedString {
+    val marker = stringResource(R.string.common_required_marker)
+    val markerColor = MaterialTheme.colorScheme.error
+    return buildAnnotatedString {
+        var start = 0
+        while (true) {
+            val index = template.indexOf(marker, start)
+            if (index < 0) {
+                append(template.substring(start))
+                break
+            }
+            append(template.substring(start, index))
+            withStyle(SpanStyle(color = markerColor)) { append(marker) }
+            start = index + marker.length
+        }
+    }
+}
+
+@Composable
+private fun fieldLabel(label: String, required: Boolean): AnnotatedString =
+    if (required) requiredLabel(label) else AnnotatedString(label)
+
+@Composable
 internal fun FoodDetailsFields(
     title: String,
     description: String,
@@ -889,18 +937,36 @@ internal fun FoodDetailsFields(
     enabled: Boolean,
     onTitle: (String) -> Unit,
     onDescription: (String) -> Unit,
-    onCategory: (Category) -> Unit
+    onCategory: (Category) -> Unit,
+    markRequired: Boolean = false,
+    titleError: String? = null,
+    descriptionError: String? = null
 ) {
-    OutlinedTextField(title, onTitle, Modifier.fillMaxWidth(), enabled = enabled,
-        label = { Text(stringResource(R.string.mylistings_food_name)) }, singleLine = true)
-    OutlinedTextField(description, onDescription, Modifier.fillMaxWidth(), enabled = enabled,
-        label = { Text(stringResource(R.string.common_description)) }, minLines = 2)
+    OutlinedTextField(
+        title, onTitle, Modifier.fillMaxWidth(), enabled = enabled,
+        label = { Text(fieldLabel(stringResource(R.string.mylistings_food_name), markRequired)) },
+        isError = titleError != null,
+        supportingText = titleError?.let { error -> { Text(error) } },
+        singleLine = true
+    )
+    OutlinedTextField(
+        description, onDescription, Modifier.fillMaxWidth(), enabled = enabled,
+        label = { Text(fieldLabel(stringResource(R.string.common_description), markRequired)) },
+        isError = descriptionError != null,
+        supportingText = descriptionError?.let { error -> { Text(error) } },
+        minLines = 2
+    )
     val categoryLabels = Category.entries.map { stringResource(it.labelRes()) }
-    CategorySelector(stringResource(R.string.common_category), categoryLabels,
-        stringResource(category.labelRes()), onSelect = { label ->
+    CategorySelector(
+        label = stringResource(R.string.common_category),
+        options = categoryLabels,
+        selected = stringResource(category.labelRes()),
+        onSelect = { label ->
             val selected = categoryLabels.indexOf(label)
             if (enabled && selected >= 0) onCategory(Category.entries[selected])
-        })
+        },
+        required = markRequired
+    )
 }
 
 @Composable
@@ -923,27 +989,50 @@ internal fun ListingForm(
     var pickup by rememberSaveable {
         mutableStateOf<PickupWindowSelection?>(defaultPickupWindow(LocalDateTime.now()))
     }
+    var submitted by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     val enabled = !state.busy && state.approved
+    val titleInvalid = title.trim().length !in 1..MAX_LISTING_TITLE_LENGTH
+    val descriptionInvalid = description.trim().length !in 1..MAX_LISTING_DESCRIPTION_LENGTH
     val instructionsTooLong = pickupInstructions.trim().length > MAX_PICKUP_INSTRUCTIONS_LENGTH
+    val titleError = if (submitted && titleInvalid) stringResource(R.string.listing_validation_title) else null
+    val descriptionError = if (submitted && descriptionInvalid) stringResource(R.string.listing_validation_description) else null
+    val addressError = if (submitted && address == null) stringResource(R.string.listing_validation_address) else null
+    val pickupError = if (submitted && pickup == null) stringResource(R.string.listing_validation_expired_pickup) else null
     LazyColumn(
+        state = listState,
         modifier = modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(Spacing.md),
         verticalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         item {
+            Text(
+                highlightRequiredMarkers(stringResource(R.string.mylistings_required_legend)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        item {
             FormSection(stringResource(R.string.common_food_details)) {
                 PhotoField(photo, enabled, onChoosePhoto, onRemovePhoto)
-                FoodDetailsFields(title, description, category, enabled,
+                FoodDetailsFields(
+                    title, description, category, enabled,
                     onTitle = { title = it; onFieldChange() },
                     onDescription = { description = it; onFieldChange() },
-                    onCategory = { category = it; onFieldChange() })
+                    onCategory = { category = it; onFieldChange() },
+                    markRequired = true,
+                    titleError = titleError,
+                    descriptionError = descriptionError
+                )
             }
         }
         item {
-            FormSection(stringResource(R.string.mylistings_pickup_location)) {
-                Column {
-                    Text(stringResource(R.string.common_pickup_address), style = MaterialTheme.typography.titleSmall)
-                    address?.let { Text(it.location.displayName) }
+            FormSection(stringResource(R.string.common_pickup_address), required = true) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    address?.let {
+                        Text(it.location.displayName, style = MaterialTheme.typography.titleSmall)
+                    }
                     Text(
                         stringResource(R.string.mylistings_pickup_address_note),
                         style = MaterialTheme.typography.bodySmall,
@@ -951,6 +1040,9 @@ internal fun ListingForm(
                     )
                     TextButton(onClick = onChooseAddress, enabled = enabled) {
                         Text(stringResource(if (address == null) R.string.mylistings_choose_pickup_address else R.string.mylistings_change_pickup_address))
+                    }
+                    addressError?.let {
+                        Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                     }
                 }
                 OutlinedTextField(
@@ -960,22 +1052,23 @@ internal fun ListingForm(
                     enabled = enabled,
                     label = { Text(stringResource(R.string.mylistings_pickup_instructions)) },
                     placeholder = { Text(stringResource(R.string.mylistings_instructions_placeholder)) },
-                    supportingText = {
-                        Text(
-                            if (instructionsTooLong) {
-                                stringResource(R.string.mylistings_instructions_length_error, MAX_PICKUP_INSTRUCTIONS_LENGTH)
-                            } else {
-                                stringResource(R.string.mylistings_instructions_note)
-                            }
-                        )
-                    },
+                    supportingText = if (instructionsTooLong) {
+                        {
+                            Text(
+                                stringResource(
+                                    R.string.mylistings_instructions_length_error,
+                                    MAX_PICKUP_INSTRUCTIONS_LENGTH
+                                )
+                            )
+                        }
+                    } else null,
                     isError = instructionsTooLong,
                     maxLines = 4
                 )
             }
         }
         item {
-            FormSection(stringResource(R.string.common_pickup_time)) {
+            FormSection(stringResource(R.string.common_pickup_time), required = true) {
                 PickupWindowEditor(
                     pickup, Instant.ofEpochMilli(state.now).atZone(ZoneId.systemDefault()).toLocalDateTime(),
                     enabled, onChange = {
@@ -984,21 +1077,43 @@ internal fun ListingForm(
                         onFieldChange()
                     }
                 )
+                pickupError?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
             }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 state.actionError?.let { Text(it.asString(), color = MaterialTheme.colorScheme.error) }
                 if (!state.approved) Text(stringResource(R.string.mylistings_not_approved))
-                PrimaryButton(modifier = Modifier.fillMaxWidth(), enabled = enabled && !photo.processing && address != null && pickup != null && !instructionsTooLong, onClick = {
-                    val window = pickup
-                    if (address != null && window != null) {
-                        val result = onPublish(
-                            title, description, category, address.id, window.start, window.end, pickupInstructions, photo.jpeg
-                        )
-                        if (result == PickupPublishResult.DeadlineExpired) pickup = null
+                PrimaryButton(
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = enabled && !photo.processing,
+                    onClick = {
+                        submitted = true
+                        val firstInvalid = when {
+                            titleInvalid || descriptionInvalid -> 1
+                            address == null || instructionsTooLong -> 2
+                            pickup == null -> 3
+                            else -> null
+                        }
+                        if (firstInvalid != null) {
+                            scope.launch { listState.animateScrollToItem(firstInvalid) }
+                        } else {
+                            val window = pickup
+                            if (address != null && window != null) {
+                                val result = onPublish(
+                                    title, description, category, address.id, window.start, window.end,
+                                    pickupInstructions, photo.jpeg
+                                )
+                                if (result == PickupPublishResult.DeadlineExpired) {
+                                    pickup = null
+                                    scope.launch { listState.animateScrollToItem(3) }
+                                }
+                            }
+                        }
                     }
-                }) {
+                ) {
                     Text(stringResource(if (state.busy) R.string.mylistings_publishing else R.string.mylistings_publish))
                 }
             }

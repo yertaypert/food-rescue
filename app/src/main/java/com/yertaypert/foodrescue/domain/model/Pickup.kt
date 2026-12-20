@@ -11,6 +11,8 @@ enum class ReservationStatus(val label: String) {
 }
 
 const val MAX_PICKUP_INSTRUCTIONS_LENGTH = 300
+const val MAX_LISTING_TITLE_LENGTH = 100
+const val MAX_LISTING_DESCRIPTION_LENGTH = 1000
 
 data class ListingDraft(
     val title: String,

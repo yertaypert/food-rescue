@@ -1,6 +1,8 @@
 package com.yertaypert.foodrescue.domain.usecase
 
 import com.yertaypert.foodrescue.domain.model.ListingDraft
+import com.yertaypert.foodrescue.domain.model.MAX_LISTING_DESCRIPTION_LENGTH
+import com.yertaypert.foodrescue.domain.model.MAX_LISTING_TITLE_LENGTH
 import com.yertaypert.foodrescue.domain.model.MAX_PICKUP_INSTRUCTIONS_LENGTH
 import com.yertaypert.foodrescue.domain.repository.ListingRepository
 import com.yertaypert.foodrescue.domain.repository.MAX_PHOTO_BYTES
@@ -11,8 +13,8 @@ enum class ListingValidationError {
 }
 
 internal fun validateFoodDetails(title: String, description: String): ListingValidationError? = when {
-    title.trim().length !in 1..100 -> ListingValidationError.Title
-    description.trim().length !in 1..1000 -> ListingValidationError.Description
+    title.trim().length !in 1..MAX_LISTING_TITLE_LENGTH -> ListingValidationError.Title
+    description.trim().length !in 1..MAX_LISTING_DESCRIPTION_LENGTH -> ListingValidationError.Description
     else -> null
 }
 

@@ -21,6 +21,7 @@ import com.yertaypert.foodrescue.presentation.screens.*
 import com.yertaypert.foodrescue.presentation.theme.FoodRescueTheme
 import com.yertaypert.foodrescue.presentation.util.UiText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -153,20 +154,32 @@ class MyListingsScreenTest {
         compose.onNodeWithText("Expired").assertIsDisplayed()
     }
 
-    @Test fun formSectionsAndRequiredAddress() {
+    @Test fun formMarksRequiredFieldsAndValidatesBeforePublishing() {
+        var published = false
         compose.setContent {
             FoodRescueTheme {
                 ListingForm(state, null, PhotoDraft(), {}, {}, {},
-                    { _, _, _, _, _, _, _, _ -> PickupPublishResult.Handled }, {})
+                    { _, _, _, _, _, _, _, _ ->
+                        published = true
+                        PickupPublishResult.Handled
+                    }, {})
             }
         }
-        compose.onNodeWithText("Food details").assertIsDisplayed()
+        compose.onNodeWithText("Fields marked * are required.").assertIsDisplayed()
+        compose.onNodeWithText("Food photo (optional)").assertExists()
+        compose.onNodeWithText("Visible to everyone.").assertExists()
+        compose.onNodeWithText("Food name *").assertExists()
         val form = compose.onNode(hasScrollToIndexAction())
-        for (label in listOf("Pickup location", "Pickup time", "Publish free listing")) {
+        for (label in listOf("Description *", "Pickup address *", "Pickup time *", "Publish free listing")) {
             form.performScrollToNode(hasText(label))
             compose.onNodeWithText(label).assertIsDisplayed()
         }
-        compose.onNodeWithText("Publish free listing").assertIsNotEnabled()
+        compose.onNodeWithText("Signed-in seekers can read this before reserving.").assertDoesNotExist()
+        compose.onNodeWithText("Publish free listing").performClick()
+        compose.onNodeWithText("Enter a food name between 1 and 100 characters.").assertExists()
+        form.performScrollToNode(hasText("Choose a pickup address."))
+        compose.onNodeWithText("Choose a pickup address.").assertIsDisplayed()
+        compose.runOnIdle { assertFalse(published) }
     }
 
     @Test fun addressBookStatesSelectionAndActions() {
