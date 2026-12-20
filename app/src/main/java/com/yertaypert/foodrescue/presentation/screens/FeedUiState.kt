@@ -35,7 +35,9 @@ data class FeedLocationUiState(
 ) {
     val activeMode: FeedLocationMode
         get() = when {
-            preference.mode == FeedLocationMode.Current && deviceFix != null -> FeedLocationMode.Current
+            preference.mode == FeedLocationMode.Current &&
+                (deviceStatus == DeviceLocationStatus.Pending ||
+                    (deviceStatus == DeviceLocationStatus.Ready && deviceFix != null)) -> FeedLocationMode.Current
             preference.mode != FeedLocationMode.AllAlmaty && preference.savedAddress != null ->
                 FeedLocationMode.SavedAddress
             else -> FeedLocationMode.AllAlmaty

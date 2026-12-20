@@ -190,6 +190,7 @@ The feed opens to **All Almaty** on first launch. Use the location selector to r
 - The no-key pilot uses the public Photon service at up to one request per second per phone, with Android geocoding as a fallback and OpenFreeMap for tiles. To use Geoapify search and maps, set `foodRescueGeoapifyKey` in your user Gradle properties (`~/.gradle/gradle.properties`) or set `FOOD_RESCUE_GEOAPIFY_KEY` before building. **Enter address manually** uses Android’s exact-address lookup. [Photon usage](https://github.com/komoot/photon#readme) · [OpenFreeMap](https://openfreemap.org/) · [Geoapify pricing](https://www.geoapify.com/pricing/)
 - Address suggestions try the network first. If the request fails, Room supplies previously fetched results for the same provider and query, including recognized street aliases. The app keeps up to 100 searches on this device across sessions and excludes the cache from backup and device transfer. It does not cache device fixes, reverse lookups or manual searches.
 - With a device fix or saved address, the feed sorts available Almaty listings by approximate distance from rounded pickup coordinates. **Ending soon** always uses pickup deadlines.
+- After a failed fix, **Retry** uses the existing permission. **Try GPS with precise location** optionally requests precise access. The feed and map picker can then use GPS. Device coordinates are rounded to three decimal places before use, including map address lookup. The feed refreshes while open and keeps device coordinates in memory.
 - If current location is unavailable, the feed uses the saved address when available and otherwise sorts by pickup deadline. Choose **All Almaty** to use deadline order at any time.
 - Approved businesses can tap the location pin at the top of **My Listings** to manage **Pickup addresses**. New listings display the selected storefront’s full address publicly. The address book stays private, and only the donor and active claimant can read the saved pickup pin. Deploy the updated `firestore.rules` before releasing an app build that publishes storefront addresses.
 
@@ -281,6 +282,7 @@ Normal reports can take up to 24 hours.
 | Permission | Why | Behaviour |
 |---|---|---|
 | `INTERNET` | Connects to Firebase services | Granted automatically at install |
+| `ACCESS_FINE_LOCATION` | Optional GPS fallback | Requested only after tapping **Try GPS with precise location** |
 | `ACCESS_COARSE_LOCATION` | Estimates pickup distances from the device | Requested when the user chooses **Use current location**. See [Location](#location-proximity-feature) |
 | `POST_NOTIFICATIONS` | Shows pickup reminders, giver alerts and push notifications | Runtime permission on Android 13+, requested after sign-in |
 

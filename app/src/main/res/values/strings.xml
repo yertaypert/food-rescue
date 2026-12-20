@@ -162,6 +162,8 @@
     <string name="feed_enable">Enable</string>
     <string name="feed_services_off">Device location services are off.</string>
     <string name="feed_turn_on">Turn on</string>
+    <string name="feed_finding_location">Finding your location…</string>
+    <string name="feed_try_gps">Try GPS with precise location</string>
     <string name="feed_no_fix">Current location is unavailable.</string>
     <string name="feed_retry">Retry</string>
     <string name="feed_search_results">Search results (%1$d)</string>

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +63,9 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yertaypert.foodrescue.data.local.SampleData
 import com.yertaypert.foodrescue.domain.location.FeedLocationMode
@@ -96,7 +101,8 @@ fun FeedScreen(
     onNotificationsClick: () -> Unit = {},
     onLocationClick: () -> Unit = {},
     onUseDeviceLocation: () -> Unit = {},
-    onLocationServicesClick: () -> Unit = {}
+    onLocationServicesClick: () -> Unit = {},
+    onTryGps: (() -> Unit)? = null
 ) {
     val searchQuery = uiState.searchQuery
     val searching = searchQuery.isNotBlank()
@@ -138,8 +144,11 @@ fun FeedScreen(
         }
     ) { innerPadding ->
         val list = rememberLazyListState()
-        val hasBanner = location.deviceStatus != DeviceLocationStatus.Pending &&
-            location.deviceStatus != DeviceLocationStatus.Ready
+        val findingLocation = location.preference.mode == FeedLocationMode.Current &&
+            location.deviceStatus == DeviceLocationStatus.Pending
+        val hasBanner = findingLocation ||
+            (location.deviceStatus != DeviceLocationStatus.Pending &&
+                location.deviceStatus != DeviceLocationStatus.Ready)
         val categoryIndex = if (hasBanner) 2 else 1
         val pinned by remember(list, categoryIndex) {
             derivedStateOf { list.firstVisibleItemIndex >= categoryIndex }
@@ -154,6 +163,10 @@ fun FeedScreen(
         ) {
             item { FeedSearchBar(searchQuery, onSearchQueryChange, Modifier.padding(top = Spacing.md)) }
             when (location.deviceStatus) {
+                DeviceLocationStatus.Pending -> if (findingLocation) item(key = "location_banner") {
+                    FindingLocationBanner()
+                }
+
                 DeviceLocationStatus.Denied -> item(key = "location_banner") {
                     LocationBanner(
                         message = stringResource(R.string.feed_location_permission_off),
@@ -171,11 +184,16 @@ fun FeedScreen(
                 }
 
                 DeviceLocationStatus.NoFix -> item(key = "location_banner") {
-                    LocationBanner(
-                        message = stringResource(R.string.feed_no_fix),
-                        actionLabel = stringResource(R.string.feed_retry),
-                        onAction = onUseDeviceLocation
-                    )
+                    Column {
+                        LocationBanner(
+                            message = stringResource(R.string.feed_no_fix),
+                            actionLabel = stringResource(R.string.feed_retry),
+                            onAction = onUseDeviceLocation
+                        )
+                        if (onTryGps != null) {
+                            TextButton(onClick = onTryGps) { Text(stringResource(R.string.feed_try_gps)) }
+                        }
+                    }
                 }
 
                 else -> Unit
@@ -267,6 +285,26 @@ fun FeedRoute(
         }
     }
 
+    val finePermission = Manifest.permission.ACCESS_FINE_LOCATION
+    var askedForGps by rememberSaveable { mutableStateOf(false) }
+    val gpsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) {
+        askedForGps = true
+        if (isLocationPermissionGranted()) viewModel.onLocationPermissionGranted()
+        else viewModel.onLocationPermissionDenied()
+    }
+
+    fun tryGps() {
+        if (askedForGps && activity != null &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, finePermission)
+        ) {
+            openAppSettings()
+        } else {
+            gpsLauncher.launch(arrayOf(locationPermission, finePermission))
+        }
+    }
+
     fun useDeviceLocation() {
         viewModel.selectLocationMode(FeedLocationMode.Current)
         if (isLocationPermissionGranted()) {
@@ -280,15 +318,8 @@ fun FeedRoute(
         }
     }
 
-    // Re-check on resume so enabling (or revoking) the permission in Settings is picked up.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        viewModel.onResume()
-        if (isLocationPermissionGranted()) {
-            viewModel.onLocationPermissionGranted()
-        } else {
-            viewModel.onLocationPermissionDenied()
-        }
-    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResume() }
+    RefreshDeviceLocation(viewModel, location.preference.mode)
 
     LaunchedEffect(accountId) { viewModel.onAccountChanged(accountId) }
     key(accountId) {
@@ -304,7 +335,9 @@ fun FeedRoute(
             onNotificationsClick = onNotificationsClick,
             onLocationClick = { showLocationPicker = true },
             onUseDeviceLocation = ::useDeviceLocation,
-            onLocationServicesClick = { openLocationSettings() }
+            onLocationServicesClick = { openLocationSettings() },
+            onTryGps = if (ContextCompat.checkSelfPermission(context, finePermission) ==
+                PackageManager.PERMISSION_GRANTED) null else ::tryGps
         )
     }
     if (showLocationPicker) {
@@ -366,11 +399,56 @@ private fun FeedEmpty(query: String, category: Category?, clear: () -> Unit, ref
 }
 
 @Composable
+internal fun RefreshDeviceLocation(viewModel: FeedViewModel, mode: FeedLocationMode) {
+    if (mode != FeedLocationMode.Current) return
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(viewModel, lifecycle, context) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                val permission = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+                if (permission == PackageManager.PERMISSION_GRANTED) {
+                    viewModel.onLocationPermissionGranted()
+                } else {
+                    viewModel.onLocationPermissionDenied()
+                }
+                delay(60_000L)
+            }
+        }
+    }
+}
+
+@Composable
 private fun locationTitle(location: FeedLocationUiState): String = when (location.activeMode) {
     FeedLocationMode.AllAlmaty -> stringResource(R.string.feed_all_almaty)
     FeedLocationMode.Current -> stringResource(R.string.feed_current_location)
     FeedLocationMode.SavedAddress -> location.preference.selectedAddress?.displayTitle()
         ?: stringResource(R.string.feed_all_almaty)
+}
+
+@Composable
+private fun FindingLocationBanner() {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(Spacing.lg),
+                strokeWidth = Spacing.xs / 2
+            )
+            Text(
+                text = stringResource(R.string.feed_finding_location),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
 }
 
 @Composable

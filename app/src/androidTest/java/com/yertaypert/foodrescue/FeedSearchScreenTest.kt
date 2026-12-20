@@ -158,6 +158,30 @@ class FeedSearchScreenTest {
         compose.onAllNodesWithText(lunch.title)[0].assertIsDisplayed()
     }
 
+    @Test fun locationRetriesImmediatelyAndClearsStaleDistancesOnFailure() {
+        val fix = LocationData(43.25, 76.95, "Device")
+        var outcome: LocationOutcome = LocationOutcome.Success(fix)
+        val provider = object : LocationProvider {
+            override suspend fun getCurrentLocation() = outcome
+        }
+        compose.setContent {
+            model = viewModel<FeedViewModel> { FeedViewModel(repository, provider, preferences) }
+        }
+        compose.runOnIdle {
+            model.saveAddress(null, home, "Home")
+            model.selectLocationMode(FeedLocationMode.Current)
+            for (failure in listOf(LocationOutcome.NoFix, LocationOutcome.ServicesOff)) {
+                outcome = LocationOutcome.Success(fix)
+                model.onLocationPermissionGranted()
+                assertEquals(fix, model.uiState.value.location.activeLocation)
+                outcome = failure
+                model.onLocationPermissionGranted()
+                assertNull(model.uiState.value.location.deviceFix)
+                assertEquals(home, model.uiState.value.location.activeLocation)
+            }
+        }
+    }
+
     @Test fun filtersAndLocationSurviveFailureAndRetryUntilAccountChanges() {
         val first = CompletableDeferred<Unit>()
         val retry = CompletableDeferred<Unit>()

@@ -20,6 +20,7 @@ import com.yertaypert.foodrescue.presentation.util.distanceFrom
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -101,10 +102,11 @@ class FeedViewModel @Inject constructor(
     }
 
     fun onLocationPermissionGranted() {
-        if (_uiState.value.location.preference.mode != FeedLocationMode.Current ||
+        val location = _uiState.value.location
+        if (location.preference.mode != FeedLocationMode.Current ||
             locationRequest?.isActive == true
         ) return
-        if (_uiState.value.location.deviceFix == null) {
+        if (location.deviceFix == null) {
             updateLocation { it.copy(deviceStatus = DeviceLocationStatus.Pending) }
         }
         locationRequest = viewModelScope.launch {
@@ -113,15 +115,20 @@ class FeedViewModel @Inject constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                Log.w(TAG, "Location provider failed", e)
                 LocationOutcome.NoFix
             }
+            ensureActive()
             val status = when (outcome) {
                 is LocationOutcome.Success -> DeviceLocationStatus.Ready
                 LocationOutcome.ServicesOff -> DeviceLocationStatus.ServicesOff
                 LocationOutcome.NoFix -> DeviceLocationStatus.NoFix
             }
-            updateLocation {
-                it.copy(deviceStatus = status, deviceFix = (outcome as? LocationOutcome.Success)?.data)
+            updateLocation { current ->
+                current.copy(
+                    deviceStatus = status,
+                    deviceFix = (outcome as? LocationOutcome.Success)?.data
+                )
             }
         }
     }

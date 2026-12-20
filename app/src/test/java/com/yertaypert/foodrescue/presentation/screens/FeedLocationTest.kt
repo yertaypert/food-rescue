@@ -42,6 +42,26 @@ class FeedLocationTest {
     }
 
     @Test
+    fun unsuccessfulRefreshCannotKeepAnOldFixActive() {
+        for (status in listOf(DeviceLocationStatus.Denied, DeviceLocationStatus.ServicesOff, DeviceLocationStatus.NoFix)) {
+            val state = FeedLocationUiState(preference.copy(mode = FeedLocationMode.Current), status, deviceFix)
+            assertEquals(FeedLocationMode.SavedAddress, state.activeMode)
+            assertEquals(savedAddress, state.activeLocation)
+        }
+    }
+
+    @Test
+    fun currentLocationStaysSelectedWhileFirstFixIsPending() {
+        val state = FeedLocationUiState(
+            preference = preference.copy(mode = FeedLocationMode.Current),
+            deviceStatus = DeviceLocationStatus.Pending
+        )
+
+        assertEquals(FeedLocationMode.Current, state.activeMode)
+        assertNull(state.activeLocation)
+    }
+
+    @Test
     fun currentLocationFallsBackToCityWhenThereIsNoSavedAddress() {
         val state = FeedLocationUiState(
             preference = FeedLocationPreference(FeedLocationMode.Current),
